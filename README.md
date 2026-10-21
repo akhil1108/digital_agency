@@ -16,6 +16,12 @@ signals stream in, the orchestrator scores and briefs, departments draft, and th
 gates decide what ships and what waits in **Needs your OK**. You can fire any of the eight interrupts,
 edit the owner's levers, and approve or hold queued items. State is kept in your browser only.
 
+The board's UI follows the Linear design system in `board/DESIGN.md`: near-black canvas, a four-step
+surface ladder with hairline borders, Inter / JetBrains Mono, and one lavender accent used only for the
+brand mark, primary actions, focus and the active pipeline stage. Two adaptations for an operations
+console: green / amber / red are used for status (gate results, budget meters, owner holds), and a
+light theme is available from the ◐ toggle.
+
 Inside Claude Code:
 
 - `/agents` lists the orchestrator and the eight department agents.
