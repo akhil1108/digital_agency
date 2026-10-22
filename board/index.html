@@ -194,6 +194,36 @@ pre.tree { font: 13px/1.6 var(--mono); background: var(--term); color: var(--ter
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--bg); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 20px 60px rgba(0,0,0,.7); padding: 10px 16px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
 .toast.show { opacity: 1; }
 footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(--ink-muted); font-size: 13px; border-top: 1px dashed var(--dash); }
+
+/* Real data panel (board/data/live.js) */
+#realPanel { margin-bottom: 16px; }
+.real-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.real-head h3 { margin: 0 6px 0 0; }
+.tag.mute { background: var(--panel-3); color: var(--muted); }
+.real-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px; }
+@media (max-width: 900px) { .real-grid { grid-template-columns: minmax(0, 1fr); } }
+.real-grid > * { min-width: 0; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+@media (max-width: 700px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.kpi .v { font: 550 19px/1.25 var(--mono); color: var(--ink-strong); }
+.kpi .l { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.bars-title { font-size: 13px; color: var(--ink-muted); margin-bottom: 10px; }
+.bars { display: flex; align-items: flex-end; gap: 2px; height: 96px; border-bottom: 1px solid var(--line); }
+.bars .sbar { flex: 1; min-width: 0; position: relative; height: 100%; display: flex; align-items: flex-end; }
+.bars .sbar i { display: block; width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; }
+.bars .sbar.partial i { opacity: .45; }
+.bars .sbar:hover i { background: var(--accent-soft-ink); }
+.bars .sbar::after { content: attr(data-tip); display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; background: var(--bg); border: 1px solid var(--line); color: var(--ink); font: 12px var(--mono); padding: 4px 8px; border-radius: 6px; pointer-events: none; z-index: 2; }
+.bars .sbar:first-child::after, .bars .sbar:nth-child(2)::after { left: 0; transform: none; }
+.bars .sbar:last-child::after, .bars .sbar:nth-last-child(2)::after { left: auto; right: 0; transform: none; }
+.bars .sbar:hover::after { display: block; }
+.bars-axis { display: flex; justify-content: space-between; font: 11px var(--mono); color: var(--muted); margin-top: 6px; }
+.findings { margin: 18px 0 0; padding: 14px 0 0; list-style: none; display: grid; gap: 6px; border-top: 1px dashed var(--dash); }
+.findings li { font-size: 13.5px; color: var(--ink-muted); padding-left: 18px; position: relative; }
+.findings li::before { content: "→"; position: absolute; left: 0; color: var(--accent); }
+.real-table th, .real-table td { padding: 8px 10px; }
+.real-table td:first-child { font: 13.5px var(--sans); color: var(--ink); white-space: normal; }
+.real-table .num { text-align: right; font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -222,6 +252,7 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
       <div class="stat"><div class="v" id="sWaiting">0</div><div class="l">Waiting for the owner</div></div>
       <div class="stat"><div class="v" id="sHeld">0</div><div class="l">Held for voice</div></div>
     </div>
+    <div class="panel" id="realPanel"></div>
     <div class="grid live-grid">
       <div class="panel">
         <h3>Agents</h3>
@@ -281,6 +312,7 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
       <div class="panel lever">
         <h3>Budget cap</h3>
         <div id="capInputs"></div>
+        <div id="realCapWrap"></div>
         <label for="holdPct">Hold and ask at (% of cap)</label>
         <input id="holdPct" type="number" min="50" max="100">
         <label for="boostMax">Any single boost over ($) waits for the owner</label>
@@ -377,6 +409,7 @@ CLAUDE.md  README.md  TOOLS.md</pre></div>
 <footer>AI Native Social Media Agent Team · this board is a simulation: no tools are connected and nothing is posted. State is kept in this browser only.</footer>
 <div class="toast" id="toast"></div>
 
+<script src="data/live.js"></script>
 <script>
 (() => {
 'use strict';
@@ -467,6 +500,7 @@ const DEFAULTS = {
   caps: { meta: 1200, tiktok: 600, google: 800 },
   holdPct: 90,
   boostMax: 150,
+  metaRealCap: 0,
   approval: { budget: true, edge: true, promise: true, competitor: true, negativeReview: true },
   positioning: { for: 'Busy professionals, 25–45, who want calm, healthy skin without a 12-step routine.', why: 'Licensed estheticians, routines built around three products, real results we can show.', not: 'Discount chains, miracle cures, influencer hype.' },
 };
@@ -482,7 +516,7 @@ const APPROVAL_LABELS = {
 const KEY = 'smat-board-v1';
 let S = load();
 function fresh() {
-  return { settings: structuredClone(DEFAULTS), spend: { meta: 840, tiktok: 470, google: 310 }, queue: [], held: [], results: [], thread: [], stats: { events: 0, shipped: 0 } };
+  return { settings: structuredClone(DEFAULTS), spend: { meta: 840, tiktok: 470, google: 310 }, queue: [], held: [], results: [], thread: [], stats: { events: 0, shipped: 0 }, realSeen: {} };
 }
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); return Object.assign(fresh(), s, { settings: Object.assign(structuredClone(DEFAULTS), s.settings) }); } } catch (e) {}
@@ -554,7 +588,7 @@ function renderStats() {
 }
 function renderQueue() {
   const items = S.queue.filter(q => q.status === 'waiting');
-  $('#queue').innerHTML = items.length ? items.map(q => `<div class="queue-item"><div><b>${esc(q.title)}</b></div><div class="why">${esc(q.why)}</div>${q.draft ? `<div class="draft">${esc(q.draft)}</div>` : ''}<div class="acts"><button class="btn small" data-hold="${q.id}">Hold</button><button class="btn small ok" data-approve="${q.id}">Approve</button></div></div>`).join('')
+  $('#queue').innerHTML = items.length ? items.map(q => `<div class="queue-item"><div>${q.real ? '<span class="tag ok">REAL · Meta</span> ' : ''}<b>${esc(q.title)}</b></div><div class="why">${esc(q.why)}</div>${q.draft ? `<div class="draft">${esc(q.draft)}</div>` : ''}<div class="acts"><button class="btn small" data-hold="${q.id}">Hold</button><button class="btn small ok" data-approve="${q.id}">Approve</button></div></div>`).join('')
     : '<div class="empty">Nothing waiting. Everything else published itself.</div>';
   renderStats();
 }
@@ -567,14 +601,19 @@ function renderMeters() {
   $('#meters').innerHTML = CHANNELS.map(c => {
     const cap = S.settings.caps[c.id], sp = S.spend[c.id], pct = Math.min(100, sp / cap * 100);
     const cls = pct >= S.settings.holdPct ? 'bad' : pct >= S.settings.holdPct - 15 ? 'warn' : '';
-    return `<div class="meter"><div class="row"><span>${c.name}</span><span>$${sp} / $${cap}</span></div><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div></div>`;
-  }).join('');
+    return `<div class="meter"><div class="row"><span>${c.name}${LIVE ? ' · sim' : ''}</span><span>$${sp} / $${cap}</span></div><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div></div>`;
+  }).join('') + (LIVE ? realMeter() : '');
+}
+function realMeter() {
+  const s = metaSummary(LIVE), capR = S.settings.metaRealCap, pct = capR ? Math.min(100, s.spend / capR * 100) : 0;
+  const cls = pct >= S.settings.holdPct ? 'bad' : pct >= S.settings.holdPct - 15 ? 'warn' : '';
+  return `<div class="meter"><div class="row"><span>Meta · real</span><span>${money(s.spend, s.cur)} / ${capR ? money(capR, s.cur) : 'no cap set'}</span></div><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div></div>`;
 }
 function renderResults() {
   $('#resultsBody').innerHTML = S.results.length ? S.results.slice().reverse().map(r => `<tr><td>${esc(r.t)}</td><td>${esc(r.channel)}</td><td>${esc(r.item)}</td><td>${esc(r.dept)}</td><td>${esc(r.result)}</td></tr>`).join('') : '<tr><td colspan="5" class="empty">Nothing published yet.</td></tr>';
   $('#heldBody').innerHTML = S.held.length ? S.held.slice().reverse().map(r => `<tr><td>${esc(r.t)}</td><td>${esc(r.dept)}</td><td>${esc(r.draft)}</td><td>${esc(r.rule)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No drafts held.</td></tr>';
 }
-function renderAll() { renderAgents(); renderPipeline(); renderStats(); renderQueue(); renderThread(); renderMeters(); renderResults(); }
+function renderAll() { renderReal(); renderAgents(); renderPipeline(); renderStats(); renderQueue(); renderThread(); renderMeters(); renderResults(); }
 
 // ---------- Terminal ----------
 function log(html) {
@@ -590,6 +629,7 @@ const tag = id => `<span class="a">[${esc(id)}]</span>`;
 
 // ---------- The orchestrator run ----------
 let running = Promise.resolve();
+const enqueueReal = () => { running = running.then(runReal).catch(e => log(`<span class="r">error: ${esc(e.message)}</span>`)); };
 function enqueue(scenarioId, ev, manual) { running = running.then(() => run(scenarioId, ev, manual)).catch(e => log(`<span class="r">error: ${esc(e.message)}</span>`)); }
 
 async function step(i, agent, msg, ms = 550) {
@@ -693,7 +733,10 @@ function decide(id, approve) {
   const q = S.queue.find(x => x.id === id); if (!q) return;
   q.status = approve ? 'approved' : 'held';
   S.thread.push({ who: 'owner', t: now(), text: approve ? 'Approve' : 'Hold for now' });
-  if (approve) {
+  if (approve && q.real) {
+    log(`<span class="g">owner approved</span> · ${esc(q.title)} · on the owner's to-do: the board can't change Meta itself`);
+    S.thread.push({ who: 'agent', t: now(), text: 'Added to your to-do. I can read Meta from here but not change it, so this one needs you in Ads Manager.' });
+  } else if (approve) {
     if (q.spend) S.spend[q.spend.channel] += q.spend.amount;
     log(`<span class="g">owner approved</span> · ${esc(q.title)}`);
     publish(q.channel, q.draft, q.dept);
@@ -703,6 +746,116 @@ function decide(id, approve) {
     S.thread.push({ who: 'agent', t: now(), text: 'Got it, holding that one. Everything else keeps running.' });
   }
   renderAll(); save();
+}
+
+// ---------- Real data ----------
+// board/data/live.js is written by scripts/sync-live-data.mjs (Windsor.ai). Real signals go through
+// the same orchestrator steps as simulated ones, but only ever reach the owner: the board reads Meta, it never writes to it.
+const LIVE = window.LIVE_DATA && window.LIVE_DATA.meta ? window.LIVE_DATA : null;
+function money(n, cur) { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(n); } catch (e) { return `${cur} ${Math.round(n)}`; } }
+function dayRange(from, to) { const out = []; for (let d = new Date(from + 'T00:00:00Z'); d <= new Date(to + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10)); return out; }
+function metaSummary(L) {
+  const m = L.meta, c = m.monthToDate.campaigns, sum = k => c.reduce((a, r) => a + (+r[k] || 0), 0);
+  const spend = sum('spend'), leads = sum('actions_lead'), clicks = sum('clicks'), impressions = sum('impressions');
+  const byDay = Object.fromEntries(dayRange(m.adsDaily.from, m.adsDaily.to).map(d => [d, 0]));
+  m.adsDaily.rows.forEach(r => { if (r.date in byDay) byDay[r.date] += +r.spend || 0; });
+  return { cur: m.currency, spend, leads, cpl: leads ? spend / leads : null, ctr: impressions ? clicks / impressions : null, active: c.filter(r => r.campaign_status === 'ACTIVE'), days: Object.entries(byDay) };
+}
+function deriveRealSignals(L) {
+  const s = metaSummary(L), cur = s.cur, rows = L.meta.adsDaily.rows, out = [], findings = [], ap = S.settings.approval;
+  const fetchedDay = L.fetchedAt.slice(0, 10), days = s.days.filter(([d]) => d !== fetchedDay);
+  // Delivery stalled: active campaigns, last 3 full days under 10% of the daily average before them.
+  const last3 = days.slice(-3), before = days.slice(0, -3);
+  const avg = list => list.reduce((a, [, v]) => a + v, 0) / (list.length || 1);
+  if (s.active.length && before.length && avg(before) > 0 && avg(last3) < avg(before) * 0.1) {
+    const sig = { id: 'meta-delivery-stalled', dept: 'publishing-social', title: 'Meta delivery stalled', score: 94,
+      ev: `${s.active.length} active campaigns spent ${money(avg(last3) * last3.length, cur)} in the last ${last3.length} days, against ${money(avg(before), cur)} a day before that`,
+      why: 'Edge case: campaigns marked active have nearly stopped delivering. Check billing, account status and ad review in Ads Manager.' };
+    ap.edge ? out.push(sig) : findings.push(sig.ev);
+  }
+  // Placeholder creative spending: never brand-approved, so it fails the voice gate while already live.
+  const ph = {};
+  rows.forEach(r => { if (/placeholder/i.test(r.ad_name) && r.spend > 0) ph[r.adset_name] = (ph[r.adset_name] || 0) + r.spend; });
+  if (Object.keys(ph).length) out.push({ id: 'meta-placeholder-creative', dept: 'creative-studio', title: 'Placeholder creative is live', score: 88,
+    ev: `${Object.keys(ph).length} ad sets are running ads named "PLACEHOLDER" (${money(Object.values(ph).reduce((a, b) => a + b, 0), cur)} in ${s.days.length} days): ${Object.keys(ph).join(', ')}`,
+    why: 'Voice gate: these ads were never brand-approved and they are already spending. Swap in approved creative or pause them.' });
+  // Fatigue, as in /ad-creative-fatigues: frequency above 3 and CTR down 30%+ week over week.
+  const cutoff = days.length >= 10 ? days[days.length - 7][0] : null, byAd = {};
+  rows.forEach(r => { if (r.date !== fetchedDay) (byAd[r.ad_name] ||= []).push(r); });
+  const agg = list => { const im = list.reduce((a, r) => a + r.impressions, 0); return { im, ctr: im ? list.reduce((a, r) => a + r.ctr * r.impressions, 0) / im : 0, freq: im ? list.reduce((a, r) => a + r.frequency * r.impressions, 0) / im : 0 }; };
+  if (cutoff) for (const [ad, rs] of Object.entries(byAd)) {
+    const recent = agg(rs.filter(r => r.date >= cutoff)), prior = agg(rs.filter(r => r.date < cutoff));
+    if (recent.im >= 500 && prior.ctr > 0 && recent.freq > 3 && recent.ctr <= prior.ctr * 0.7) out.push({ id: 'meta-fatigue-' + ad, dept: 'creative-studio', title: 'Ad creative fatigues', score: 82,
+      ev: `${ad}: frequency ${recent.freq.toFixed(1)}, CTR ${(recent.ctr * 100).toFixed(2)}% against ${(prior.ctr * 100).toFixed(2)}% the week before`,
+      why: 'Fatigue rule: frequency above 3 and CTR down 30% or more week over week. Creative Studio should rebuild it.' });
+  }
+  // Budget gate against the owner's real cap.
+  const capR = S.settings.metaRealCap;
+  if (!capR) findings.push(`No real Meta cap is set, so the budget gate can't run on this account yet. Set one in Owner levers (${cur}).`);
+  else if (s.spend >= capR * S.settings.holdPct / 100) {
+    const sig = { id: 'meta-budget-' + capR, dept: 'publishing-social', title: 'Meta budget at the hold line', score: 92,
+      ev: `${money(s.spend, cur)} spent this month, ${Math.round(s.spend / capR * 100)}% of the ${money(capR, cur)} cap`,
+      why: `Budget gate: at ${S.settings.holdPct}% of the cap, new spend waits for the owner.` };
+    ap.budget ? out.push(sig) : findings.push(sig.ev);
+  }
+  // Results & ROI: campaigns well above the account's cost per lead.
+  if (s.cpl) L.meta.monthToDate.campaigns.forEach(c => {
+    const leads = +c.actions_lead || 0;
+    if (leads >= 3 && c.spend / leads > s.cpl * 1.5) findings.push(`${c.campaign}: ${money(c.spend / leads, cur)} per lead, ${(c.spend / leads / s.cpl).toFixed(1)}× the account's ${money(s.cpl, cur)}.`);
+    else if (!leads && c.spend > s.cpl * 2) findings.push(`${c.campaign}: ${money(c.spend, cur)} spent this month with no leads.`);
+  });
+  return { out, findings };
+}
+async function runReal() {
+  if (!LIVE) return;
+  const { out, findings } = deriveRealSignals(LIVE);
+  for (const sig of out) {
+    const key = sig.id + '@' + LIVE.fetchedAt;
+    if (S.realSeen[key]) continue;
+    S.realSeen[key] = 1; S.stats.events++;
+    log(`<span class="g">▲ real signal</span> Meta Ads${LIVE.meta.account.name ? ' · ' + esc(LIVE.meta.account.name) : ''}`);
+    await step(0, 'orchestrator', `${tag('orchestrator')} collects from ${esc(LIVE.source)}: <span class="b">${esc(sig.ev)}</span>`);
+    await step(1, 'orchestrator', `${tag('orchestrator')} scores: <span class="g">${sig.score}/100</span> · act`);
+    await step(2, 'orchestrator', `${tag('orchestrator')} briefs → <span class="a">${sig.dept}</span> · reads brand-os/ first`);
+    await step(3, sig.dept, `${tag(sig.dept)} ${esc(sig.title)}: drafts the fix for the owner. The board reads Meta but never changes it.`, 650);
+    renderPipeline(5);
+    log(`<span class="y">● stops and calls the owner</span> · queue/needs-your-ok.md · ${esc(sig.why)}`);
+    S.queue.push({ id: 'r' + Date.now() + Math.floor(Math.random() * 1000), real: true, title: sig.title, why: sig.why, draft: sig.ev, status: 'waiting', channel: 'Meta Ads', dept: sig.dept });
+    S.thread.push({ who: 'agent', t: now(), text: `From your real Meta data: ${sig.title.toLowerCase()}. Approve to put it on your to-do, or hold.` });
+    renderPipeline(-1); renderAll(); save();
+  }
+  findings.forEach(f => log(`${tag('results-roi')} real finding · ${esc(f)}`));
+}
+function renderReal() {
+  const el = $('#realPanel');
+  if (!LIVE) {
+    el.innerHTML = `<div class="real-head"><h3>Real data</h3><span class="tag mute">not connected</span></div><p class="sub" style="margin:0">Run <code>node scripts/sync-live-data.mjs</code> with your Windsor.ai API key to bring your Meta Ads data (and Google Business Profile, once it's connected in Windsor) into this board. Everything else on this page is a simulation.</p>`;
+    return;
+  }
+  const s = metaSummary(LIVE), cur = s.cur, m = LIVE.meta, { findings } = deriveRealSignals(LIVE), fd = LIVE.fetchedAt.slice(0, 10);
+  const max = Math.max(1, ...s.days.map(([, v]) => v)), pct = v => (v * 100).toFixed(2) + '%';
+  const day = d => new Date(d + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const chart = s.days.length ? `<div class="bars-title">Daily spend, last ${s.days.length} days</div>
+      <div class="bars" role="img" aria-label="Daily Meta spend: ${esc(s.days.map(([d, v]) => `${day(d)} ${money(v, cur)}`).join(', '))}">
+        ${s.days.map(([d, v]) => `<div class="sbar${d === fd ? ' partial' : ''}" data-tip="${esc(day(d))} · ${esc(money(v, cur))}${d === fd ? ' so far' : ''}"><i style="height:${v / max * 100}%"></i></div>`).join('')}
+      </div>
+      <div class="bars-axis"><span>${day(s.days[0][0])}</span><span>${day(s.days[s.days.length - 1][0])}</span></div>` : '';
+  el.innerHTML = `<div class="real-head"><h3>Real data · Meta Ads${m.account.name ? ' · ' + esc(m.account.name) : ''}</h3><span class="tag ok">connected</span><span class="chip">fetched ${esc(new Date(LIVE.fetchedAt).toLocaleString())} via ${esc(LIVE.source)}</span><span class="chip">GBP: ${LIVE.gbp ? 'connected' : 'not connected'}</span></div>
+    <div class="real-grid">
+      <div>
+        <div class="kpis">
+          <div class="kpi"><div class="v">${money(s.spend, cur)}</div><div class="l">Spend this month</div></div>
+          <div class="kpi"><div class="v">${s.leads}</div><div class="l">Leads</div></div>
+          <div class="kpi"><div class="v">${s.cpl ? money(s.cpl, cur) : '–'}</div><div class="l">Cost per lead</div></div>
+          <div class="kpi"><div class="v">${s.ctr ? pct(s.ctr) : '–'}</div><div class="l">Click-through rate</div></div>
+        </div>
+        ${chart}
+      </div>
+      <div class="table-wrap"><table class="real-table"><thead><tr><th>Campaign</th><th>Status</th><th class="num">Spend</th><th class="num">Leads</th><th class="num">Per lead</th><th class="num">CTR</th></tr></thead><tbody>
+        ${m.monthToDate.campaigns.slice().sort((a, b) => b.spend - a.spend).map(c => `<tr><td>${esc(c.campaign)}</td><td><span class="tag ${c.campaign_status === 'ACTIVE' ? 'ok' : 'mute'}">${esc(cap(String(c.campaign_status || '').toLowerCase()))}</span></td><td class="num">${money(c.spend, cur)}</td><td class="num">${+c.actions_lead || 0}</td><td class="num">${+c.actions_lead ? money(c.spend / c.actions_lead, cur) : '–'}</td><td class="num">${pct(+c.ctr || 0)}</td></tr>`).join('')}
+      </tbody></table></div>
+    </div>
+    ${findings.length ? `<ul class="findings">${findings.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}`;
 }
 
 // ---------- Ambient loop ----------
@@ -732,6 +885,7 @@ function renderLevers() {
   $('#holdPct').value = st.holdPct;
   $('#boostMax').value = st.boostMax;
   $('#approvalChecks').innerHTML = Object.entries(APPROVAL_LABELS).map(([k, l]) => `<label class="check"><input type="checkbox" data-ap="${k}" ${st.approval[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('');
+  $('#realCapWrap').innerHTML = LIVE ? `<label for="metaRealCap">Meta monthly cap · real account (${esc(LIVE.meta.currency)})</label><input id="metaRealCap" type="number" min="0" value="${st.metaRealCap || ''}" placeholder="Not set">` : '';
   $('#posFor').value = st.positioning.for; $('#posWhy').value = st.positioning.why; $('#posNot').value = st.positioning.not;
 }
 function bindLevers() {
@@ -740,6 +894,7 @@ function bindLevers() {
   $('#bannedWords').addEventListener('input', e => { st().voice.banned = e.target.value; save(); });
   $('#dials').addEventListener('input', e => { const k = e.target.dataset.dial; if (!k) return; st().voice.dials[k] = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; save(); });
   $('#capInputs').addEventListener('input', e => { const k = e.target.dataset.cap; if (!k) return; st().caps[k] = Math.max(1, +e.target.value || 1); renderMeters(); save(); });
+  $('#realCapWrap').addEventListener('change', e => { if (e.target.id !== 'metaRealCap') return; st().metaRealCap = Math.max(0, +e.target.value || 0); renderReal(); renderMeters(); save(); enqueueReal(); });
   $('#holdPct').addEventListener('input', e => { st().holdPct = Math.min(100, Math.max(50, +e.target.value || 90)); renderMeters(); save(); });
   $('#boostMax').addEventListener('input', e => { st().boostMax = Math.max(0, +e.target.value || 0); save(); });
   $('#approvalChecks').addEventListener('change', e => { const k = e.target.dataset.ap; if (k) { st().approval[k] = e.target.checked; save(); } });
@@ -790,6 +945,7 @@ renderCards(); renderLevers(); bindLevers(); renderAll();
   $('#live').classList.add('on'); $('#liveText').textContent = 'LIVE';
   if (!S.thread.length) S.thread.push({ who: 'agent', t: now(), text: 'Morning! Routine content is running. I\'ll text you only when something needs a yes.' });
   renderThread();
+  enqueueReal(); await running;
   scheduleAmbient();
 })();
 })();

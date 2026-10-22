@@ -22,6 +22,27 @@ single electric-green accent for primary actions, live status, the active pipeli
 mark. One adaptation for an operations console: amber and red mark gate holds and over-budget meters,
 since the guide leaves in-product status colours to the app. Dark only, as the guide asks.
 
+## Connect real data (Meta Ads, Google Business Profile)
+
+The board reads real account data from `board/data/live.js`, written by a sync script through
+[Windsor.ai](https://windsor.ai). The file is gitignored, so your numbers stay on your machine.
+
+```bash
+echo "WINDSOR_API_KEY=your-key" > .env      # from onboard.windsor.ai, Account → API key
+node scripts/sync-live-data.mjs            # rerun whenever you want fresh numbers
+```
+
+With data present, the Live tab shows a **Real data** panel (month-to-date spend, leads, cost per lead,
+CTR, daily spend, campaigns) and real problems enter the orchestrator like any other event, tagged
+**REAL**: delivery stalling on active campaigns, placeholder creative that is spending, creative fatigue
+(frequency over 3 with CTR down 30%+), and spend at the hold line of the real Meta cap you set in
+Owner levers. Campaigns with a cost per lead far above the account average are listed as findings.
+
+The board only reads. Approving a real item puts it on your to-do; nothing is changed in Meta.
+
+Google Business Profile: connect it in Windsor.ai first. Its fields only appear once an account is
+connected, and the script leaves `gbp` empty until then.
+
 Inside Claude Code:
 
 - `/agents` lists the orchestrator and the eight department agents.
