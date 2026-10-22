@@ -16,11 +16,11 @@ signals stream in, the orchestrator scores and briefs, departments draft, and th
 gates decide what ships and what waits in **Needs your OK**. You can fire any of the eight interrupts,
 edit the owner's levers, and approve or hold queued items. State is kept in your browser only.
 
-The board's UI follows the Linear design system in `board/DESIGN.md`: near-black canvas, a four-step
-surface ladder with hairline borders, Inter / JetBrains Mono, and one lavender accent used only for the
-brand mark, primary actions, focus and the active pipeline stage. Two adaptations for an operations
-console: green / amber / red are used for status (gate results, budget meters, owner holds), and a
-light theme is available from the ◐ toggle.
+The board's UI follows the VoltAgent design system in `board/DESIGN.md`: one near-black canvas,
+hairline-bordered cards with no shadows, Inter with SF Mono (JetBrains Mono as the free fallback), and a
+single electric-green accent for primary actions, live status, the active pipeline stage and the lightning
+mark. One adaptation for an operations console: amber and red mark gate holds and over-budget meters,
+since the guide leaves in-product status colours to the app. Dark only, as the guide asks.
 
 Inside Claude Code:
 
