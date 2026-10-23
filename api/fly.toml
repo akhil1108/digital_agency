@@ -1,0 +1,27 @@
+# Fly.io: `fly launch --no-deploy --copy-config`, then `fly volumes create smat_data --size 1`,
+# set secrets (see .env.example) with `fly secrets set ...`, then `fly deploy`.
+app = "smat-integrations-api"
+primary_region = "bom"
+
+[build]
+
+[env]
+  DATA_DIR = "/data"
+  PORT = "8080"
+
+[mounts]
+  source = "smat_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # One machine, always on: the action store is a file on its volume.
+  auto_stop_machines = "off"
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/health"

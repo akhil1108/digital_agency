@@ -1,7 +1,8 @@
 # Tools
 
-None of these are connected in this scaffold. Each row says what the board tile is for and which
-agent uses it. Connect them through MCP servers or your own integrations, then update the agent files.
+**Meta (FB & IG) and Google Business Profile are connected through the integrations API in `api/`**
+(read, plus changes the owner approves). The rest are not connected yet. Each row says what the board tile
+is for and which agent uses it. Add new platforms as adapters in `api/src/adapters/`.
 
 | Layer | Tool | Used by | What it is for |
 |---|---|---|---|
