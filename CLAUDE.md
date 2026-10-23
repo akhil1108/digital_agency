@@ -77,4 +77,7 @@ Eight events break into the loop. Each one is a slash command in `.claude/comman
 ## Safety rails for this scaffold
 
 - Never publish, post, send, or spend from this project without an approved item in `queue/needs-your-ok.md`.
-- Tool connections are not configured here. `TOOLS.md` lists what each board tile is for.
+- Platform changes go through the integrations API (`api/`): propose with `POST /v1/actions` using the agent key,
+  then stop. Only the owner key approves. Never ask for, store or use the owner key yourself.
+- Meta Ads and Google Business Profile connect through `api/` (see `api/README.md`). Other tools are not configured;
+  `TOOLS.md` lists what each board tile is for.
