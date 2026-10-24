@@ -42,8 +42,8 @@ placeholder creative that is spending, creative fatigue (frequency over 3 with C
 hold line of the real Meta cap you set in Owner levers, and 1–3 star reviews without a reply. Campaigns with
 a cost per lead far above the account average, and positive reviews waiting for a reply, are listed as findings.
 
-The board itself only reads. Approving a real item on the board puts it on your to-do; changes to a
-platform are proposed and approved through the API.
+The board itself only reads. Approving a real item on the board puts it on your to-do. Changes to a
+platform are proposed through the API and approved by you on its phone-friendly page at `/approve`.
 
 Inside Claude Code:
 

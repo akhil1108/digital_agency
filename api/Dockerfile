@@ -5,6 +5,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 COPY src ./src
+COPY public ./public
 COPY docker-entrypoint.sh /usr/local/bin/
 # Proposed and approved actions live here; mount a persistent volume at /data.
 ENV DATA_DIR=/data PORT=8080

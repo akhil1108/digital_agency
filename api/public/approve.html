@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Owner Approvals</title>
+<link rel="stylesheet" href="/approve.css">
+<script src="/approve.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5L13.5 2z"/></svg>Owner approvals</div>
+    <span class="pill" id="mode" hidden></span>
+    <button class="btn small" id="signOut" hidden>Sign out</button>
+  </div>
+</header>
+<main>
+  <section id="signIn" hidden>
+    <h1>Sign in</h1>
+    <p class="sub">Paste your owner key. Only the owner key can approve or reject. It is sent only to this server.</p>
+    <form id="keyForm">
+      <label for="key">Owner key</label>
+      <input id="key" type="password" autocomplete="current-password" spellcheck="false" required minlength="24">
+      <label class="check"><input type="checkbox" id="remember"> Remember on this device</label>
+      <p class="error" id="keyError" role="alert"></p>
+      <button class="btn primary" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <section id="app" hidden>
+    <div class="banner" id="dryBanner" hidden><b>Dry run is on.</b> Approving records the change but sends nothing to Meta or Google.</div>
+    <div class="head">
+      <h1>Needs your OK <span class="count" id="pendingCount"></span></h1>
+      <button class="btn small" id="refresh">Refresh</button>
+    </div>
+    <div id="pending"></div>
+    <h2>Recent decisions</h2>
+    <div id="recent"></div>
+  </section>
+  <p class="error" id="loadError" role="alert"></p>
+</main>
+
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmBody"></p>
+    <label for="confirmNote">Note (optional)</label>
+    <input id="confirmNote" maxlength="1000">
+    <div class="acts">
+      <button class="btn" value="cancel">Cancel</button>
+      <button class="btn primary" value="ok" id="confirmOk"></button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>

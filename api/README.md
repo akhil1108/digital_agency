@@ -13,6 +13,16 @@ approves them, which is the project's one rule (`CLAUDE.md`) enforced in code.
 - **Voice gate on text**: review replies and posts that break `brand-os/brand-brain/tone-rules.md` or the
   owner's never-list are refused when proposed. Anything that reads like a promise is flagged for you.
 
+## Approve from your phone
+
+Open `https://<your-api>/approve`, paste your **owner key** once (tick "Remember on this device" on your own
+phone), and you get the queue: each proposed change with what it does, why, the checks (budget, promise
+flags) and the exact text for review replies and posts. Approve or Reject asks you to confirm and says
+plainly whether it will change your live account or, in dry run, only record it.
+
+The page talks only to the API that serves it and loads nothing from anywhere else (strict
+Content-Security-Policy, no inline scripts). The agent key can't sign in to it.
+
 ## Run it locally
 
 ```bash
@@ -20,7 +30,7 @@ cd api
 npm install
 cp .env.example .env        # fill in keys and credentials, see below
 node --env-file=.env src/server.js
-npm test                    # 13 tests against fake Meta and Google endpoints
+npm test                    # tests against fake Meta and Google endpoints
 ```
 
 Then point the board at it: from the repo root,
@@ -67,6 +77,8 @@ All `/v1` routes take `Authorization: Bearer <key>`.
 | Method | Path | Who | What |
 |---|---|---|---|
 | GET | `/health` | anyone | Up, dry-run state, which platforms are configured |
+| GET | `/approve` | anyone (signs in with the owner key) | The owner approvals page |
+| GET | `/v1/whoami` | agent, owner | Which role the key has |
 | GET | `/v1/board-data` | agent, owner | Everything the board reads, same shape as `board/data/live.js` (`?fresh=true` skips the 5-minute cache) |
 | GET | `/v1/signals` | agent, owner | Signals with suggested actions, plus findings |
 | GET | `/v1/meta/summary`, `/v1/meta/ads/daily` | agent, owner | Meta month to date; ad-level daily rows |

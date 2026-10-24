@@ -2,6 +2,7 @@
 // and to propose changes that run only after the owner approves them.
 
 import { timingSafeEqual } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
@@ -14,6 +15,12 @@ import { createActions, ActionError, ACTION_TYPES } from './actions.js';
 import { UpstreamError } from './http.js';
 
 const CACHE_MS = 5 * 60 * 1000;
+// The owner approvals page: three static files, served with a policy that allows nothing but this origin.
+const PAGE = { '/approve': ['approve.html', 'text/html; charset=utf-8'], '/approve.js': ['approve.js', 'text/javascript; charset=utf-8'], '/approve.css': ['approve.css', 'text/css; charset=utf-8'] };
+const PAGE_HEADERS = {
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store',
+};
 const iso = d => d.toISOString().slice(0, 10);
 
 export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, logger = true, now = () => new Date() } = {}) {
@@ -79,8 +86,15 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
     return reply.code(500).send({ error: 'internal error' });
   });
 
+  const pages = Object.fromEntries(await Promise.all(Object.entries(PAGE).map(async ([path, [file, type]]) =>
+    [path, { type, body: await readFile(new URL(`../public/${file}`, import.meta.url)) }])));
+  for (const [path, page] of Object.entries(pages)) app.get(path, async (req, reply) => reply.headers(PAGE_HEADERS).type(page.type).send(page.body));
+
+  app.get('/favicon.ico', async (req, reply) => reply.code(204).send());
+
   app.get('/health', async () => ({ ok: true, dryRun: cfg.dryRun, platforms: { meta: Boolean(ctx.meta), gbp: Boolean(ctx.gbp) } }));
 
+  app.get('/v1/whoami', async req => ({ role: req.role }));
   app.get('/v1/board-data', async req => ctx.boardData({ fresh: req.query.fresh === 'true' }));
   app.get('/v1/signals', async req => {
     const data = await ctx.boardData({ fresh: req.query.fresh === 'true' });

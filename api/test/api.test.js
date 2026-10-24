@@ -111,6 +111,7 @@ test('agents propose, only the owner approves, and dry run sends nothing', async
     assert.equal(p.statusCode, 201);
     const a = p.json();
     assert.equal(a.status, 'pending');
+    assert.equal(a.summary, "Reply to Dana's 1-star review");
     assert.equal((await call('POST', `/v1/actions/${a.id}/approve`, AGENT)).statusCode, 403);
     const done = (await call('POST', `/v1/actions/${a.id}/approve`, OWNER, { note: 'ok' })).json();
     assert.equal(done.status, 'dry_run');
@@ -134,6 +135,8 @@ test('with dry run off, approved actions run exactly once against the platform',
 
     const budget = (await call('POST', '/v1/actions', AGENT, { type: 'meta.set_daily_budget', target: 'S1', params: { amount: 1500 }, reason: 'Scale prospecting' })).json();
     assert.equal(budget.checks[0].check, 'budget');
+    assert.equal(pause.summary, 'Pause ad AS1_PLACEHOLDER_AddCreative (Retargeting)');
+    assert.equal(budget.summary, 'Set the daily budget of ad set Prospecting to INR 1,500');
     await call('POST', `/v1/actions/${budget.id}/approve`, OWNER);
     assert.equal(new URLSearchParams(platforms.writes()[1].body).get('daily_budget'), '150000', 'INR in paise');
 
@@ -185,4 +188,30 @@ test('actions survive a restart (file store)', async () => {
     const s2 = await openStore(dir);
     assert.equal((await s2.get('actions', 'x1')).status, 'rejected');
   } finally { await rm(dir, { recursive: true, force: true }); }
+});
+
+test('whoami tells the page which key it holds', async () => {
+  const { call, cleanup } = await setup();
+  try {
+    assert.equal((await call('GET', '/v1/whoami', OWNER)).json().role, 'owner');
+    assert.equal((await call('GET', '/v1/whoami', AGENT)).json().role, 'agent');
+    assert.equal((await call('GET', '/v1/whoami')).statusCode, 401);
+  } finally { await cleanup(); }
+});
+
+test('approvals page is served with a strict policy and no secrets', async () => {
+  const { call, cleanup } = await setup();
+  try {
+    const page = await call('GET', '/approve');
+    assert.equal(page.statusCode, 200);
+    assert.match(page.headers['content-type'], /text\/html/);
+    assert.match(page.headers['content-security-policy'], /default-src 'none'; script-src 'self'/);
+    assert.doesNotMatch(page.headers['content-security-policy'], /unsafe-inline/);
+    assert.equal(page.headers['cache-control'], 'no-store');
+    assert.doesNotMatch(page.body, /<script>(?!<\/script>)|style=/, 'no inline script or style for the policy to block');
+    for (const asset of ['/approve.js', '/approve.css']) assert.equal((await call('GET', asset)).statusCode, 200);
+    const js = (await call('GET', '/approve.js')).body;
+    assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML|document\.write/, 'API text is never parsed as HTML');
+    assert.ok(!page.body.includes(OWNER) && !js.includes(OWNER) && !page.body.includes(AGENT));
+  } finally { await cleanup(); }
 });
