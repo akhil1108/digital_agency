@@ -16,18 +16,18 @@ const idRule = v => typeof v === 'string' && /^[A-Za-z0-9_\-./]{1,200}$/.test(v)
 // Each type: which platform, how to validate, what to check, and how to run it.
 export const ACTION_TYPES = {
   'meta.pause': {
-    platform: 'meta', summary: a => `Pause Meta object ${a.target}`,
+    platform: 'meta', summary: (a, t) => `Pause ${t}`,
     validate: a => { if (!idRule(a.target)) throw new ActionError(400, 'target must be a Meta ad, ad set or campaign id'); },
     run: (ctx, a) => ctx.meta.setStatus(a.target, 'PAUSED'),
   },
   'meta.resume': {
-    platform: 'meta', summary: a => `Resume Meta object ${a.target}`,
+    platform: 'meta', summary: (a, t) => `Resume ${t}`,
     validate: a => { if (!idRule(a.target)) throw new ActionError(400, 'target must be a Meta ad, ad set or campaign id'); },
     checks: budgetChecks,
     run: (ctx, a) => ctx.meta.setStatus(a.target, 'ACTIVE'),
   },
   'meta.set_daily_budget': {
-    platform: 'meta', summary: a => `Set daily budget of ${a.target} to ${a.params.amount}`,
+    platform: 'meta', summary: (a, t, cur) => `Set the daily budget of ${t} to ${cur ? cur + ' ' : ''}${a.params.amount.toLocaleString('en-US')}`,
     validate: a => {
       if (!idRule(a.target)) throw new ActionError(400, 'target must be a Meta ad set or campaign id');
       if (!(typeof a.params?.amount === 'number' && a.params.amount > 0 && a.params.amount < 1e9)) throw new ActionError(400, 'params.amount must be a positive number in the account currency');
@@ -36,7 +36,7 @@ export const ACTION_TYPES = {
     run: async (ctx, a) => ctx.meta.setDailyBudget(a.target, a.params.amount, (await ctx.boardData()).meta?.currency),
   },
   'gbp.reply_review': {
-    platform: 'gbp', summary: a => `Reply to review ${a.target}`,
+    platform: 'gbp', summary: (a, t) => `Reply to ${t}`,
     validate: a => {
       if (!idRule(a.target)) throw new ActionError(400, 'target must be a review id');
       textRule(a.params?.comment, 4096, 'params.comment');
@@ -54,6 +54,26 @@ export const ACTION_TYPES = {
     run: (ctx, a) => ctx.gbp.createPost({ summary: a.params.summary, url: a.params.url }),
   },
 };
+
+// Names for the owner, looked up from the cached board data: "ad AS1_..." beats "object 222".
+// Falls back to the raw id when the data is unavailable or the target isn't in it.
+async function describeTarget(ctx, a) {
+  if (!a.target) return { label: null, currency: null };
+  let data = null;
+  try { data = await ctx.boardData(); } catch {}
+  if (a.type.startsWith('meta.')) {
+    const m = data?.meta && !data.meta.error ? data.meta : null, cur = m?.currency || null;
+    const c = m?.monthToDate.campaigns.find(r => r.campaign_id === a.target);
+    if (c) return { label: `campaign ${c.campaign}`, currency: cur };
+    const ad = m?.adsDaily.rows.find(r => r.ad_id === a.target);
+    if (ad) return { label: `ad ${ad.ad_name} (${ad.adset_name})`, currency: cur };
+    const set = m?.adsDaily.rows.find(r => r.adset_id === a.target);
+    if (set) return { label: `ad set ${set.adset_name}`, currency: cur };
+    return { label: `Meta object ${a.target}`, currency: cur };
+  }
+  const r = data?.gbp && !data.gbp.error ? data.gbp.reviews.find(x => x.review_id === a.target) : null;
+  return { label: r ? `${r.reviewer}'s ${r.stars}-star review` : `review ${a.target}`, currency: null };
+}
 
 function textRule(v, max, name) {
   if (typeof v !== 'string' || !v.trim()) throw new ActionError(400, `${name} is required`);
@@ -91,9 +111,10 @@ export function createActions(ctx) {
       const a = { type: input.type, target: input.target, params: input.params || {} };
       def.validate(a);
       const checks = def.checks ? await def.checks(ctx, a) : [];
+      const { label, currency } = await describeTarget(ctx, a);
       return store.insert('actions', {
-        id: randomUUID(), status: 'pending', type: a.type, platform: def.platform, target: a.target ?? null, params: a.params,
-        summary: def.summary(a), reason: input.reason.trim(), signal_id: input.signal_id || null, checks,
+        id: randomUUID(), status: 'pending', type: a.type, platform: def.platform, target: a.target ?? null, target_label: label, params: a.params,
+        summary: def.summary(a, label, currency), reason: input.reason.trim(), signal_id: input.signal_id || null, checks,
         created_at: new Date().toISOString(), history: [event('proposed', role)],
       });
     },
