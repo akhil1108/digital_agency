@@ -50,6 +50,8 @@ Inside Claude Code:
 - `/agents` lists the orchestrator and the eight department agents.
 - `/search-demand-spikes "glass skin routine +340%"` runs one interrupt playbook.
 - Ask "run the orchestrator on today's signals" to walk the pipeline: Collects → Scores → Briefs → Drafts → Schedules → Approves.
+- `/run-signals` does the same on **real** data from the integrations API: the departments draft, and every
+  platform change is proposed for you to approve on your phone. Needs `API_URL` and the agent `API_KEY` in `.env`.
 
 ## What you fill in
 
