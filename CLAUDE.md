@@ -73,11 +73,12 @@ Eight events break into the loop. Each one is a slash command in `.claude/comman
 `/search-demand-spikes`, `/competitor-drops-a-promo`, `/one-star-review-lands`,
 `/content-calendar-looks-thin`, `/a-post-goes-viral`, `/ranking-drops-a-page`,
 `/ad-creative-fatigues`, `/dm-lead-at-11pm`.
+`/run-signals` runs the loop on real data from the integrations API.
 
 ## Safety rails for this scaffold
 
 - Never publish, post, send, or spend from this project without an approved item in `queue/needs-your-ok.md`.
-- Platform changes go through the integrations API (`api/`): propose with `POST /v1/actions` using the agent key,
-  then stop. Only the owner key approves. Never ask for, store or use the owner key yourself.
+- Platform changes go through the integrations API (`api/`): propose with `node scripts/team-api.mjs propose`
+  (agent key), then stop. Only the owner key approves. Never ask for, store or use the owner key yourself.
 - Meta Ads and Google Business Profile connect through `api/` (see `api/README.md`). Other tools are not configured;
   `TOOLS.md` lists what each board tile is for.
