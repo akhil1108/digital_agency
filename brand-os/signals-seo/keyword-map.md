@@ -1,8 +1,11 @@
 # Keyword map
 
+**DRAFT: starting hypotheses.** Confirm against Search Console and Semrush once connected.
+
 | Keyword | Intent | Target page | Priority |
 |---|---|---|---|
-| glass skin routine | informational | /blog/glass-skin-routine | high |
-| facial near me | local | / (GBP) | high |
-| simple skincare routine | informational | /blog/3-step-routine | medium |
-| hydrafacial cost | commercial | /services/hydrafacial | medium |
+| modular wardrobe bangalore | commercial | /wardrobes | high |
+| wardrobe designers near me | local | GBP + /contact | high |
+| sliding wardrobe designs for bedroom | informational | /blog/sliding-vs-hinged | medium |
+| bedroom interior design bangalore | commercial | /bedrooms | medium |
+| wardrobe cost per sq ft | commercial | /blog/wardrobe-cost-guide | medium |

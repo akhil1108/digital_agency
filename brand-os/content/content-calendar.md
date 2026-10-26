@@ -1,13 +1,12 @@
 # Content calendar
 
-_Mirror of the Airtable calendar. Target: 5 posts per week across channels._
+_Target: 4 posts a week across channels._
 
 | Day | Channel | Pillar | Item | Status |
 |---|---|---|---|---|
-| Mon | IG | Education | (empty) | |
-| Tue | LinkedIn | Behind the scenes | (empty) | |
-| Wed | Blog | SEO | (empty) | |
-| Thu | TikTok | Myth vs fact | (empty) | |
-| Fri | GBP | Offer / availability | (empty) | |
+| Mon | IG | Project reveal | (empty) | |
+| Wed | IG Reels | Design tip | (empty) | |
+| Thu | Facebook | Homeowner question | (empty) | |
+| Fri | GBP | Project or update | (empty) | |
 
-Pillars: Education 40% · Proof 25% · Behind the scenes 20% · Offer 15%.
+Pillars: Project reveals 40% · Design tips 30% · Process and materials 20% · Offers 10% (owner OK).

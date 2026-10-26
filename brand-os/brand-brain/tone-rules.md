@@ -1,12 +1,13 @@
 # Tone rules
 
-The voice gate rejects a draft that breaks any of these.
+The voice gate rejects a draft that breaks any of these. The board and the integrations API check the
+mechanical ones automatically; the owner's never-list (`BANNED_WORDS` on the API, "Never say" on the board) adds more.
 
 | Rule | Example that fails |
 |---|---|
-| No ALL CAPS words (except acronyms like SPF) | "HUGE sale" |
+| No ALL CAPS words (acronyms like BHK are fine) | "MEGA wardrobe SALE" |
 | No more than one exclamation mark | "Book now!!" |
-| No fear-based hooks | "Your skin is aging faster than you think" |
-| No medical claims | "cures acne", "treats eczema", "clinically proven" without a source |
-| No false urgency | "before it is too late", "last chance", "act now" |
-| No promises without owner OK | "guaranteed", "100% results", prices, availability |
+| No countdown urgency | "last 2 slots", "offer ends tonight", "act now" |
+| No fear-based hooks | "Your wardrobe is ruining your clothes" |
+| No promises without owner OK | prices, "% off", "free", delivery or installation days, warranty years, "guaranteed" |
+| No naming or knocking competitors | "better than <brand>" |

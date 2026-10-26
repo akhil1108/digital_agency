@@ -1,6 +1,6 @@
 # Review flow
 
-1. Visit completed → NiceJob/Podium sends a review request after 24 hours.
-2. No response → one reminder after 3 days. Never more.
-3. Review lands → reviews-reputation drafts a reply.
-4. 4–5 stars ship after the voice gate. 1–3 stars wait in `queue/needs-your-ok.md`.
+1. Installation handed over → request a Google review about a week later, once the family has used the room. _(confirm)_
+2. No response → one reminder after 5 days. Never more.
+3. Review lands → reviews-reputation drafts a reply and proposes it through the integrations API.
+4. The owner approves every reply on `/approve`. 1–3 stars are flagged at the top.

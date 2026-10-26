@@ -1,9 +1,14 @@
 # KPI model
 
+**Targets are the owner's to set.** Currency: INR (the Meta account's).
+
 | KPI | Target |
 |---|---|
-| Leads per month | 60 |
-| Cost per lead | under $25 |
-| Booking rate from leads | 35% |
-| Engagement rate (IG) | 4%+ |
-| Average review rating | 4.8+ |
+| Consultation leads per month | (set) |
+| Cost per lead | (set) |
+| Lead → consultation booked | (set) |
+| Consultation → signed project | (set) |
+| Average Google rating | (set) |
+
+Results & ROI also watches: share of spend on ads still using placeholder creative (target 0%),
+and days with active campaigns but no delivery (target 0).

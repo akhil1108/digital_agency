@@ -1,5 +1,6 @@
 # SERP rules
 
-- Match the format the SERP rewards (list, video, local pack).
-- If a featured snippet exists, answer the question in 40–50 words under the H2.
-- If the SERP is all video, brief creative-studio, not only content-engine.
+- Match the format the SERP rewards: local pack, image-heavy galleries, cost guides.
+- For "cost" queries, explain what drives price (size, finish, internals) and point to a consultation;
+  publish numbers only with owner approval.
+- If the SERP is mostly video or images, brief creative-studio, not only content-engine.

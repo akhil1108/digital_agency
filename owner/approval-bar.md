@@ -4,10 +4,13 @@ _What ships without the owner and what waits for a yes._
 OWNER INPUT · human-led · not counted as an agent.
 
 ## Ships on its own
-- Routine content that passes the voice check and stays inside the budget.
+- Nothing that changes a platform. Every change (ad pause or budget, review reply, profile post) is
+  proposed through the integrations API and waits for the owner on `/approve`.
+- Inside the team, routine drafts that pass the voice check move straight to a proposal.
 
-## Waits for the owner (goes to `queue/needs-your-ok.md`)
+## Always flagged to the owner
 - Budget changes
-- Edge cases
-- Anything that reads like a promise (prices, guarantees, results, availability)
-- A reply to a competitor's promo
+- Edge cases (delivery stalled, account problems)
+- Anything that reads like a promise: prices, discounts, delivery or installation timelines, warranties, "free"
+- A reply to a competitor's offer
+- Replies to 1–3 star reviews

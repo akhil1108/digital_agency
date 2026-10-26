@@ -315,7 +315,7 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
         <div id="realCapWrap"></div>
         <label for="holdPct">Hold and ask at (% of cap)</label>
         <input id="holdPct" type="number" min="50" max="100">
-        <label for="boostMax">Any single boost over ($) waits for the owner</label>
+        <label for="boostMax">Any single boost over (₹) waits for the owner</label>
         <input id="boostMax" type="number" min="0">
         <div style="margin-top:10px"><button class="btn small" id="resetSpend">Reset this month's spend</button></div>
       </div>
@@ -384,7 +384,7 @@ claude
 
 # inside Claude Code
 /agents
-/search-demand-spikes "glass skin routine +340%"
+/search-demand-spikes "sliding wardrobe designs +340%"
 run the orchestrator on today's signals</pre></div>
       <div class="panel"><h3>Tree</h3><pre class="tree">.claude/
 ├── agents/      orchestrator + 8 departments
@@ -436,73 +436,73 @@ const CHANNELS = [
 // Each scenario: who works it, drafts it can produce (one picked at random), and gate hints.
 // promise:true means the approval bar's "reads like a promise" rule can trigger.
 const INTERRUPTS = [
-  { id: 'search-demand-spikes', title: 'Search demand spikes', flow: 'Semrush flags the spike, Claude drafts the content', source: 'Semrush', placeholder: 'glass skin routine +340%',
+  { id: 'search-demand-spikes', title: 'Search demand spikes', flow: 'Semrush flags the spike, Claude drafts the content', source: 'Semrush', placeholder: 'sliding wardrobe designs +340%',
     route: ['search-visibility', 'content-engine'], channel: 'Blog + IG', approvalKey: null,
     drafts: [
-      ev => `"${cap(term(ev))}" is up this week. Here's the 3-step version we actually recommend, no 12-product shelf required.`,
-      ev => `Everyone's searching "${term(ev)}". Our estheticians break down what works, what's hype, and the 3 steps that matter.`,
-      ev => `WANT ${term(ev).toUpperCase()}?? Our routine is GUARANTEED to give you results in 7 days!!`,
+      ev => `"${cap(term(ev))}" is trending. Here's how we decide between sliding and hinged shutters for a real Bangalore bedroom.`,
+      ev => `Searching for ${term(ev)}? Three things we measure before we design one, with a finished Whitefield project to show for it.`,
+      ev => `WANT ${term(ev).toUpperCase()}?? LOWEST price in Bangalore, GUARANTEED!!`,
     ] },
-  { id: 'competitor-drops-a-promo', title: 'Competitor drops a promo', flow: 'Brand24 flags it, Claude re-briefs the plan, Canva refreshes the creative', source: 'Brand24', placeholder: 'GlowBar: 40% off all facials this weekend',
+  { id: 'competitor-drops-a-promo', title: 'Competitor drops a promo', flow: 'Brand24 flags it, Claude re-briefs the plan, Canva refreshes the creative', source: 'Brand24', placeholder: 'A rival studio: 40% off modular wardrobes this weekend',
     route: ['market-radar', 'content-engine', 'creative-studio'], channel: 'IG + GBP', approvalKey: 'competitor',
     drafts: [
-      () => `We don't do flash sales. We do licensed estheticians, real client photos, and routines you'll actually keep. Two openings left this week if you've been meaning to come in.`,
-      () => `Prices come and go. Calm skin is a habit. Here's what a first visit with us looks like, start to finish.`,
+      () => `Discounts come and go. A wardrobe you'll use every day for years should be planned around your room. Book a design consultation and see it before it's built.`,
+      () => `What goes into a wardrobe that lasts: measured to the room, internals planned around your routine, finishes you can see in a finished home.`,
     ] },
-  { id: 'one-star-review-lands', title: 'One-star review lands', flow: 'GBP alerts, Claude drafts the reply, the owner approves', source: 'GBP', placeholder: '"Waited 25 minutes past my appointment. Not coming back." – Dana',
+  { id: 'one-star-review-lands', title: 'One-star review lands', flow: 'GBP alerts, Claude drafts the reply, the owner approves', source: 'GBP', placeholder: '"Installation was two weeks late and nobody called back." – Dana',
     route: ['reviews-reputation'], channel: 'GBP reply', approvalKey: 'negativeReview', alwaysOwner: 'Negative review: the owner approves every reply',
-    drafts: [ ev => `Thank you for telling us, ${reviewer(ev)}. This isn't the experience we want for anyone. Could you call us so we can make it right?` ] },
-  { id: 'content-calendar-looks-thin', title: 'Content calendar looks thin', flow: 'Claude fills the calendar, Metricool schedules the posts', source: 'Airtable', placeholder: 'Next week: 1 of 5 slots filled',
-    route: ['content-engine', 'publishing-social'], channel: 'IG, TikTok, LinkedIn', approvalKey: null,
+    drafts: [ ev => `Thank you for telling us, ${reviewer(ev)}. This isn't the experience we want for anyone. Please call us so we can look into it and put it right.` ] },
+  { id: 'content-calendar-looks-thin', title: 'Content calendar looks thin', flow: 'Claude fills the calendar, Metricool schedules the posts', source: 'Airtable', placeholder: 'Next week: 1 of 4 slots filled',
+    route: ['content-engine', 'publishing-social'], channel: 'IG, Facebook, GBP', approvalKey: null,
     drafts: [
-      () => `Myth: more steps means better skin. Fact: three products, done consistently, beat twelve. Here's our shelf.`,
-      () => `Behind the scenes: what our estheticians check in the first five minutes of every facial.`,
-      () => `Your skin is aging faster than you think. Don't wait until it's too late to fix the damage.`,
+      () => `Moving into a new flat? Plan the wardrobes before the painters leave. Here's the order we'd do it in.`,
+      () => `Behind the scenes: what our designers measure in the first ten minutes of a bedroom visit.`,
+      () => `Your old wardrobe is ruining your clothes. Don't wait until it's too late.`,
     ] },
-  { id: 'a-post-goes-viral', title: 'A post goes viral', flow: 'Claude repurposes it, Meta boosts it', source: 'Meta', placeholder: '"The right 3" reel: 48k views in 6h (8x median)',
-    route: ['results-roi', 'content-engine', 'publishing-social'], channel: 'Meta boost', approvalKey: null, spend: { channel: 'meta', min: 60, max: 240 },
-    drafts: [ () => `The reel you loved, as a carousel: our 3-step routine, one slide per step, with the exact products on our shelf.` ] },
-  { id: 'ranking-drops-a-page', title: 'Ranking drops a page', flow: 'Semrush alerts, Surfer refreshes the content', source: 'Semrush', placeholder: '/blog/3-step-routine: #3 → #9',
+  { id: 'a-post-goes-viral', title: 'A post goes viral', flow: 'Claude repurposes it, Meta boosts it', source: 'Meta', placeholder: 'Master-bedroom reveal reel: 48k views in 6h (8x median)',
+    route: ['results-roi', 'content-engine', 'publishing-social'], channel: 'Meta boost', approvalKey: null, spend: { channel: 'meta', min: 3000, max: 12000 },
+    drafts: [ () => `The bedroom you loved, as a carousel: the room before, the plan, the shutters, and the internals, one slide each.` ] },
+  { id: 'ranking-drops-a-page', title: 'Ranking drops a page', flow: 'Semrush alerts, Surfer refreshes the content', source: 'Semrush', placeholder: '/wardrobes: #3 → #9 for "modular wardrobe bangalore"',
     route: ['search-visibility', 'content-engine', 'publishing-social'], channel: 'WordPress', approvalKey: null,
-    drafts: [ () => `Updated for this season: the simple skincare routine our estheticians recommend, now with a 40-word answer box, FAQ, and two new client photos.` ] },
-  { id: 'ad-creative-fatigues', title: 'Ad creative fatigues', flow: 'Canva rebuilds the creative, Metricool rotates the ads', source: 'Metricool', placeholder: 'Facial ad set: frequency 3.8, CTR −34% in 7 days',
-    route: ['results-roi', 'creative-studio', 'publishing-social'], channel: 'TikTok + Meta ads', approvalKey: null, spend: { channel: 'tiktok', min: 40, max: 180 },
+    drafts: [ () => `Updated: our guide to modular wardrobes in Bangalore, now with a short answer box, an FAQ, and two new finished projects.` ] },
+  { id: 'ad-creative-fatigues', title: 'Ad creative fatigues', flow: 'Canva rebuilds the creative, Metricool rotates the ads', source: 'Metricool', placeholder: 'Upgraders ad set: frequency 3.8, CTR −34% in 7 days',
+    route: ['results-roi', 'creative-studio', 'publishing-social'], channel: 'Meta ads', approvalKey: null, spend: { channel: 'meta', min: 2000, max: 9000 },
     drafts: [
-      () => `New hook: "Three products. That's the whole routine." Same offer, fresh creative, real client week 1 vs week 8.`,
-      () => `LAST CHANCE!!! This deal ends TONIGHT – act now!`,
+      () => `New hook: "Where the dresser goes when the room is 11 by 12." Same audience, fresh creative from a finished project.`,
+      () => `LAST 2 SLOTS!!! Offer ends TONIGHT, act now!`,
     ] },
-  { id: 'dm-lead-at-11pm', title: 'DM / lead at 11pm', flow: 'ManyChat auto-replies and wakes the owner only if it is real', source: 'ManyChat', placeholder: 'IG DM: "Hi, can I book a facial for Saturday? – Priya, 555-0142"',
+  { id: 'dm-lead-at-11pm', title: 'DM / lead at 11pm', flow: 'ManyChat auto-replies and wakes the owner only if it is real', source: 'ManyChat', placeholder: 'IG DM: "Hi, can someone visit Saturday for a 3BHK bedroom wardrobe? – Priya, 98450-01420"',
     route: ['leads-conversations'], channel: 'IG DM', approvalKey: null, lead: true,
-    drafts: [ ev => `Hi ${dmName(ev)}! Thanks for reaching out. We're closed right now but we'll reply first thing in the morning. If you want to book, here's our calendar.` ] },
+    drafts: [ ev => `Hi ${dmName(ev)}, thanks for getting in touch. We'll reply first thing in the morning. If you'd like to book a design consultation, you can pick a time here.` ] },
 ];
 
 // Ambient signals that run through the loop when no interrupt is fired.
 const AMBIENT = [
-  { id: 'search-demand-spikes', ev: 'barrier repair serum +180%' },
-  { id: 'search-demand-spikes', ev: 'skin cycling +95%' },
-  { id: 'content-calendar-looks-thin', ev: 'LinkedIn: 0 of 2 slots filled' },
-  { id: 'dm-lead-at-11pm', ev: 'FB Messenger: "do you sell gift cards?"' },
-  { id: 'dm-lead-at-11pm', ev: 'IG DM: "Can I book a peel next Tuesday? – Sam, sam@mail.com"' },
-  { id: 'ranking-drops-a-page', ev: '/services/hydrafacial: #4 → #11' },
-  { id: 'a-post-goes-viral', ev: 'Myth vs fact TikTok: 31k views in 4h (5x median)' },
-  { id: 'competitor-drops-a-promo', ev: 'SkinLab: "buy 2 get 1 free" serums' },
-  { id: 'one-star-review-lands', ev: '"Felt rushed and the room was cold." – Marco' },
-  { id: 'ad-creative-fatigues', ev: 'Reels ad: frequency 4.1, CTR −31% in 7 days' },
+  { id: 'search-demand-spikes', ev: 'walk-in wardrobe ideas +180%' },
+  { id: 'search-demand-spikes', ev: 'loft storage bedroom +95%' },
+  { id: 'content-calendar-looks-thin', ev: 'GBP: 0 posts this week' },
+  { id: 'dm-lead-at-11pm', ev: 'FB Messenger: "do you also do kitchens?"' },
+  { id: 'dm-lead-at-11pm', ev: 'Lead form: "Possession in December, need wardrobes for 2 bedrooms – Sam, sam@mail.com"' },
+  { id: 'ranking-drops-a-page', ev: '/bedrooms: #4 → #11' },
+  { id: 'a-post-goes-viral', ev: 'Sliding-vs-hinged reel: 31k views in 4h (5x median)' },
+  { id: 'competitor-drops-a-promo', ev: 'A rival studio: "free loft with every wardrobe"' },
+  { id: 'one-star-review-lands', ev: '"Shutter alignment was off and it took three visits to fix." – Marco' },
+  { id: 'ad-creative-fatigues', ev: 'New homeowners ad: frequency 4.1, CTR −31% in 7 days' },
   { id: 'score-low', ev: 'Brand24: 1 neutral mention on a forum' },
 ];
 
 const DEFAULTS = {
   voice: {
-    para: 'Warm, confident, a little playful. Talks like a knowledgeable friend, never a lecture. Short sentences. No hard-sell language. Every claim has to be something we can actually back up.',
-    dials: { Warmth: 92, Confidence: 84, Playfulness: 61, Formality: 28 },
-    banned: 'cure, cures, treats eczema, clinically proven, miracle, before it\'s too late, last chance, act now, don\'t wait, aging faster, damage',
+    para: 'Calm, expert and specific, like a good designer walking you through your own home. We talk about storage, finishes and how a room will feel to live in. Short sentences. No pressure, no countdowns. Every claim is something we can show in a finished project.',
+    dials: { Warmth: 70, Confidence: 85, Playfulness: 25, Formality: 55 },
+    banned: 'mega sale, best in bangalore, no.1, unbeatable, hurry',
   },
-  caps: { meta: 1200, tiktok: 600, google: 800 },
+  caps: { meta: 60000, tiktok: 30000, google: 40000 },
   holdPct: 90,
-  boostMax: 150,
+  boostMax: 7500,
   metaRealCap: 0,
   approval: { budget: true, edge: true, promise: true, competitor: true, negativeReview: true },
-  positioning: { for: 'Busy professionals, 25–45, who want calm, healthy skin without a 12-step routine.', why: 'Licensed estheticians, routines built around three products, real results we can show.', not: 'Discount chains, miracle cures, influencer hype.' },
+  positioning: { for: 'New homeowners and upgraders in Bangalore fitting out bedrooms and wardrobes.', why: '(fill in: own factory, in-house designers, materials, installation team…)', not: 'Cheapest-quote contractors and one-size-fits-all flat-pack.' },
 };
 const APPROVAL_LABELS = {
   budget: 'Budget changes and spend at the hold line',
@@ -513,10 +513,10 @@ const APPROVAL_LABELS = {
 };
 
 // ---------- State ----------
-const KEY = 'smat-board-v1';
+const KEY = 'smat-board-v2'; // v2: interiors defaults in ₹; v1 state (skincare, $) is ignored
 let S = load();
 function fresh() {
-  return { settings: structuredClone(DEFAULTS), spend: { meta: 840, tiktok: 470, google: 310 }, queue: [], held: [], results: [], thread: [], stats: { events: 0, shipped: 0 }, realSeen: {} };
+  return { settings: structuredClone(DEFAULTS), spend: { meta: 42000, tiktok: 23500, google: 15500 }, queue: [], held: [], results: [], thread: [], stats: { events: 0, shipped: 0 }, realSeen: {} };
 }
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); return Object.assign(fresh(), s, { settings: Object.assign(structuredClone(DEFAULTS), s.settings) }); } } catch (e) {}
@@ -539,13 +539,13 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 // ---------- The voice gate ----------
 // Same rules as brand-os/brand-brain/tone-rules.md.
-const PROMISE = /\b(guarantee[ds]?|100%|results in \d+|\$\d+|free|% off|only \d+ (spots|left)|available (today|now))\b/i;
-const URGENCY = /\b(act now|last chance|ends tonight|before it'?s too late|hurry|don'?t miss)\b/i;
-const FEAR = /\b(aging faster|ruin(ing)?|damage|ugly|ashamed|too late)\b/i;
+const PROMISE = /(\b(guarantee[ds]?|100%|results in \d+|free|only \d+ (spots|slots|left)|available (today|now)|\d+[- ]?years? warranty|lifetime warranty|(delivered|installed|ready) in \d+|lowest price|cheapest)\b|\d+\s?% off|[₹$]\s?\d|\b(rs\.?|inr)\s?\d)/i;
+const URGENCY = /\b(act now|last chance|ends (tonight|today)|before it'?s too late|hurry|don'?t miss|last \d+ (slots?|spots?)|limited (time|period) offer)\b/i;
+const FEAR = /\b(aging faster|ruin(ing|s)?|damage|ugly|ashamed|too late|embarrass(ed|ing))\b/i;
 const MEDICAL = /\b(cures?|treats? (acne|eczema|rosacea)|clinically proven|heal(s)? )/i;
 function checkVoice(text) {
   const fails = [];
-  const caps = (text.match(/\b[A-Z]{3,}\b/g) || []).filter(w => !['SPF', 'FAQ', 'SEO', 'GBP', 'DM'].includes(w));
+  const caps = (text.match(/\b[A-Z]{3,}\b/g) || []).filter(w => !['SPF', 'FAQ', 'SEO', 'GBP', 'DM', 'BLR', 'HNI', 'BHK', 'IST', 'INR', 'MDF', 'HDF', 'PVC', 'LED'].includes(w));
   if (caps.length) fails.push(`ALL CAPS hype (${[...new Set(caps)].slice(0, 3).join(', ')})`);
   if ((text.match(/!/g) || []).length > 1) fails.push('More than one exclamation mark');
   if (URGENCY.test(text)) fails.push('False urgency');
@@ -563,9 +563,9 @@ function checkBudget(spend) {
   if (!spend) return { pass: true, note: 'No spend' };
   const c = S.settings.caps[spend.channel], cur = S.spend[spend.channel];
   const after = cur + spend.amount, line = c * S.settings.holdPct / 100;
-  if (spend.amount > S.settings.boostMax) return { pass: false, note: `Single boost $${spend.amount} is over the $${S.settings.boostMax} owner line` };
-  if (after > line) return { pass: false, note: `${chName(spend.channel)} would be at ${Math.round(after / c * 100)}% of cap ($${after} / $${c})` };
-  return { pass: true, note: `${chName(spend.channel)} at ${Math.round(after / c * 100)}% of cap after $${spend.amount}` };
+  if (spend.amount > S.settings.boostMax) return { pass: false, note: `Single boost ₹${spend.amount.toLocaleString('en-IN')} is over the ₹${S.settings.boostMax.toLocaleString('en-IN')} owner line` };
+  if (after > line) return { pass: false, note: `${chName(spend.channel)} would be at ${Math.round(after / c * 100)}% of cap (₹${after.toLocaleString('en-IN')} / ₹${c.toLocaleString('en-IN')})` };
+  return { pass: true, note: `${chName(spend.channel)} at ${Math.round(after / c * 100)}% of cap after ₹${spend.amount.toLocaleString('en-IN')}` };
 }
 const chName = id => CHANNELS.find(c => c.id === id).name;
 
@@ -601,7 +601,7 @@ function renderMeters() {
   $('#meters').innerHTML = CHANNELS.map(c => {
     const cap = S.settings.caps[c.id], sp = S.spend[c.id], pct = Math.min(100, sp / cap * 100);
     const cls = pct >= S.settings.holdPct ? 'bad' : pct >= S.settings.holdPct - 15 ? 'warn' : '';
-    return `<div class="meter"><div class="row"><span>${c.name}${LIVE ? ' · sim' : ''}</span><span>$${sp} / $${cap}</span></div><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div></div>`;
+    return `<div class="meter"><div class="row"><span>${c.name}${LIVE ? ' · sim' : ''}</span><span>₹${sp.toLocaleString('en-IN')} / ₹${cap.toLocaleString('en-IN')}</span></div><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div></div>`;
   }).join('') + (LIVE ? realMeter() : '');
 }
 function realMeter() {
@@ -663,7 +663,7 @@ async function run(scenarioId, ev, manual) {
     const a = AGENTS.find(x => x.id === r);
     let note = { 'search-visibility': 'confirms intent and target page against keyword-map.md', 'market-radar': 'logs evidence, threat level medium; re-brief: answer with proof, not price', 'content-engine': 'Brief → Draft → SEO pass → Hook', 'creative-studio': 'builds 1080×1350 + 1080×1920 per visual-specs.md', 'publishing-social': 'fits it to posting-schedule.md', 'reviews-reputation': 'pulls review + HubSpot record, drafts from gbp-response.md', 'leads-conversations': 'auto-replies from auto-reply-scripts.md, qualifies with routing-rules.md', 'results-roi': 'confirms against the channel median' }[r];
     if (r === 'leads-conversations') {
-      const signals = [/book|price|cost|available/i.test(ev), /saturday|sunday|monday|tuesday|wednesday|thursday|friday|tomorrow|\d{1,2}(am|pm)/i.test(ev), /\d{3}-\d{4}|@/.test(ev), /facial|peel|hydrafacial/i.test(ev)].filter(Boolean).length;
+      const signals = [/book|price|cost|available|visit|possession|need/i.test(ev), /saturday|sunday|monday|tuesday|wednesday|thursday|friday|tomorrow|\d{1,2}(am|pm)|january|february|march|april|may|june|july|august|september|october|november|december/i.test(ev), /\d{5}-?\d{5}|\d{3}-\d{4}|@/.test(ev), /wardrobe|bedroom|kitchen|interior|\dbhk/i.test(ev)].filter(Boolean).length;
       leadReal = signals >= 2;
       note += ` · ${signals} of 4 lead signals → ${leadReal ? '<span class="g">real lead</span>' : 'not a lead, let the owner sleep'}`;
     }
@@ -703,7 +703,7 @@ async function run(scenarioId, ev, manual) {
     log(`<span class="y">● stops and calls the owner</span> · queue/needs-your-ok.md · ${esc(ownerWhy)}`);
     ownerText(sc, item, b);
   } else if (v.pass) {
-    if (spend && b.pass) { S.spend[spend.channel] += spend.amount; log(`${tag('publishing-social')} spend booked: $${spend.amount} on ${esc(chName(spend.channel))}`); }
+    if (spend && b.pass) { S.spend[spend.channel] += spend.amount; log(`${tag('publishing-social')} spend booked: ₹${spend.amount.toLocaleString('en-IN')} on ${esc(chName(spend.channel))}`); }
     publish(sc.channel, draft, dept);
   }
   busy.delete('orchestrator');
@@ -924,7 +924,7 @@ function renderLevers() {
   $('#voicePara').value = st.voice.para;
   $('#bannedWords').value = st.voice.banned;
   $('#dials').innerHTML = Object.entries(st.voice.dials).map(([k, v]) => `<div class="dial"><span>${k}</span><input type="range" min="0" max="100" value="${v}" data-dial="${k}" aria-label="${k}"><span>${v}</span></div>`).join('');
-  $('#capInputs').innerHTML = CHANNELS.map(c => `<label for="cap-${c.id}">${c.name} monthly cap ($)</label><input id="cap-${c.id}" type="number" min="0" data-cap="${c.id}" value="${st.caps[c.id]}">`).join('');
+  $('#capInputs').innerHTML = CHANNELS.map(c => `<label for="cap-${c.id}">${c.name} monthly cap (₹)</label><input id="cap-${c.id}" type="number" min="0" data-cap="${c.id}" value="${st.caps[c.id]}">`).join('');
   $('#holdPct').value = st.holdPct;
   $('#boostMax').value = st.boostMax;
   $('#approvalChecks').innerHTML = Object.entries(APPROVAL_LABELS).map(([k, l]) => `<label class="check"><input type="checkbox" data-ap="${k}" ${st.approval[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('');
