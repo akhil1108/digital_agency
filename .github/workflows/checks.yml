@@ -27,3 +27,6 @@ jobs:
       - name: Syntax-check the scripts
         working-directory: .
         run: for f in scripts/*.mjs; do node --check "$f"; done
+      - name: Validate client profiles
+        working-directory: .
+        run: node scripts/build-clients.mjs

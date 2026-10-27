@@ -4,7 +4,7 @@
   'use strict';
   const KEY = 'smat-owner-key';
   const $ = id => document.getElementById(id);
-  let key = '', dryRun = true, busy = false;
+  let key = '', dryRun = true, busy = false, client = null;
 
   // Storage can be blocked (private mode); signing in still works for the session.
   const store = {
@@ -32,7 +32,10 @@
   async function signIn(candidate, remember) {
     key = candidate;
     const who = await api('/v1/whoami');
-    if (who.role !== 'owner') { key = ''; throw new Error('That is the agent key. Approvals need the owner key.'); }
+    if (who.role !== 'owner') { key = ''; throw new Error("That is the agency's agent key. Approvals need the business owner's key."); }
+    client = who.clients[0];
+    $('clientName').textContent = client.name;
+    $('clientName').hidden = false;
     if (remember !== undefined) store.set(candidate, remember);
     show(true);
     await load();
@@ -41,7 +44,7 @@
   async function load() {
     $('loadError').textContent = '';
     try {
-      const [health, all] = await Promise.all([fetch('/health').then(r => r.json()), api('/v1/actions')]);
+      const [health, all] = await Promise.all([fetch('/health').then(r => r.json()), api(`/v1/clients/${encodeURIComponent(client.slug)}/actions`)]);
       dryRun = health.dryRun;
       $('dryBanner').hidden = !dryRun;
       const mode = $('mode');
@@ -106,7 +109,7 @@
       busy = true;
       try {
         const note = $('confirmNote').value.trim();
-        const done = await api(`/v1/actions/${encodeURIComponent(a.id)}/${verb}`, { method: 'POST', body: JSON.stringify(note ? { note } : {}) });
+        const done = await api(`/v1/clients/${encodeURIComponent(client.slug)}/actions/${encodeURIComponent(a.id)}/${verb}`, { method: 'POST', body: JSON.stringify(note ? { note } : {}) });
         if (done.status === 'failed') $('loadError').textContent = `The platform refused it: ${done.error}`;
       } catch (e) {
         if (e.status === 401) return signOut('Your key was not accepted. Sign in again.');
@@ -119,7 +122,8 @@
   }
 
   function signOut(message) {
-    key = '';
+    key = ''; client = null;
+    $('clientName').hidden = true;
     store.clear();
     show(false);
     $('mode').hidden = true;

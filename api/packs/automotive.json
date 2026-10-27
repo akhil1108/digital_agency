@@ -1,0 +1,35 @@
+{
+  "id": "automotive",
+  "label": "Automotive (dealers, service centres, EVs, accessories)",
+  "notes": "Mileage, range, price and finance claims are promises; quote on-road prices with their basis.",
+  "fail": [],
+  "promise": [
+    {
+      "pattern": "\\d+(?:\\.\\d+)?\\s?(?:kmpl|km\\/l|km per litre|km range)\\b",
+      "label": "mileage or range"
+    },
+    {
+      "pattern": "\\bon[\\s-]road price\\b|\\bex[\\s-]showroom\\b",
+      "label": "price claim"
+    },
+    {
+      "pattern": "\\b(?:zero|0)\\s*%?\\s*(?:down payment|interest)\\b",
+      "label": "finance offer"
+    }
+  ],
+  "terms": [
+    "ADAS",
+    "BSVI",
+    "BS6"
+  ],
+  "productWords": [
+    "test drive",
+    "service",
+    "model",
+    "variant",
+    "booking",
+    "car",
+    "bike",
+    "scooter"
+  ]
+}

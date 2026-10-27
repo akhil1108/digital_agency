@@ -1,0 +1,48 @@
+{
+  "id": "food-beverage",
+  "label": "Food and beverage (restaurants, packaged food, cafes, cloud kitchens)",
+  "notes": "Health and nutrition claims need FSSAI-compliant evidence. Cure or prevention claims are not allowed.",
+  "fail": [
+    {
+      "pattern": "\\b(?:cures?|prevents?|treats?|fights?)\\b[^.!?]{0,40}\\b(?:diseases?|diabetes|cancer|covid|infections?|cholesterol|blood pressure)\\b",
+      "reason": "Health cure or prevention claim"
+    }
+  ],
+  "promise": [
+    {
+      "pattern": "\\b(?:boosts?|builds?|improves?)\\s+(?:your\\s+)?immunity\\b",
+      "label": "health claim"
+    },
+    {
+      "pattern": "\\b(?:sugar|gluten|preservative|cholesterol)[\\s-]free\\b",
+      "label": "nutrition claim"
+    },
+    {
+      "pattern": "\\b(?:zero|no)\\s+(?:sugar|calories|preservatives|trans fat)\\b",
+      "label": "nutrition claim"
+    },
+    {
+      "pattern": "\\b(?:high|rich) in (?:protein|fibre|fiber|vitamins?)\\b",
+      "label": "nutrition claim"
+    },
+    {
+      "pattern": "\\bdelivered? in \\d+\\s*(?:mins?|minutes)\\b",
+      "label": "delivery timeline"
+    }
+  ],
+  "terms": [
+    "FSSAI",
+    "MRP",
+    "VEGAN"
+  ],
+  "productWords": [
+    "menu",
+    "meal",
+    "combo",
+    "order",
+    "table",
+    "reservation",
+    "catering",
+    "pack"
+  ]
+}

@@ -1,10 +1,9 @@
-// The approval flow from CLAUDE.md, enforced in the API: anything that changes a platform is first
-// proposed (agent or owner key), lands as `pending`, and only runs when approved with the owner key.
-// Text actions must pass the voice gate to be proposed at all. With DRY_RUN on (the default),
-// approval records what would have been sent and sends nothing.
+// The approval flow from CLAUDE.md, enforced in the API, per client: anything that changes a platform is first
+// proposed (agent key or the client's owner key), lands as `pending`, and only runs when that client's owner
+// approves it. Text actions must pass the client's voice gate (base rules, industry packs, never-list,
+// competitors) to be proposed at all. With DRY_RUN on (the default), approval records and sends nothing.
 
 import { randomUUID } from 'node:crypto';
-import { checkVoice } from './voice.js';
 import { metaSummary } from './signals.js';
 
 export class ActionError extends Error {
@@ -82,13 +81,13 @@ function textRule(v, max, name) {
 
 // Voice failures block the proposal; a promise is allowed but flagged for the owner.
 function voiceChecks(ctx, text) {
-  const v = checkVoice(text, ctx.cfg.bannedWords || []);
+  const v = ctx.rules.checkVoice(text);
   if (!v.pass) throw new ActionError(422, "It doesn't sound like the brand, so it doesn't go out.", { voice: v.fails });
-  return v.promise ? [{ level: 'warn', check: 'promise', message: 'Reads like a promise (price, guarantee, result or availability).' }] : [];
+  return v.promise ? [{ level: 'warn', check: 'promise', message: `Reads like a promise (${v.promises.join(', ')}).` }] : [];
 }
 
 async function budgetChecks(ctx) {
-  if (!ctx.cfg.metaMonthlyCap) return [{ level: 'warn', check: 'budget', message: 'No META_MONTHLY_CAP set; budget gate not applied.' }];
+  if (!ctx.cfg.metaMonthlyCap) return [{ level: 'warn', check: 'budget', message: `No monthly Meta cap is set for ${ctx.name} in its profile, so this spend change needs the owner's judgement.` }];
   const data = await ctx.boardData();
   if (!data.meta || data.meta.error) return [{ level: 'warn', check: 'budget', message: 'Could not read current Meta spend.' }];
   const s = metaSummary(data.meta), pct = s.spend / ctx.cfg.metaMonthlyCap * 100;
@@ -113,7 +112,7 @@ export function createActions(ctx) {
       const checks = def.checks ? await def.checks(ctx, a) : [];
       const { label, currency } = await describeTarget(ctx, a);
       return store.insert('actions', {
-        id: randomUUID(), status: 'pending', type: a.type, platform: def.platform, target: a.target ?? null, target_label: label, params: a.params,
+        id: randomUUID(), client: ctx.slug, status: 'pending', type: a.type, platform: def.platform, target: a.target ?? null, target_label: label, params: a.params,
         summary: def.summary(a, label, currency), reason: input.reason.trim(), signal_id: input.signal_id || null, checks,
         created_at: new Date().toISOString(), history: [event('proposed', role)],
       });

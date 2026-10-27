@@ -230,9 +230,11 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
 <header>
   <div class="bar">
     <div class="brand"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5L13.5 2z"/></svg>AI Native <em>Social Media Agent</em> Team</div>
+    <select id="clientSel" aria-label="Client" hidden></select>
     <span class="live" id="live"><span class="dot"></span><span id="liveText">Connecting agents…</span> <b id="clock">00:00</b></span>
     <nav role="tablist">
       <button role="tab" data-tab="live" aria-selected="true">Live</button>
+      <button role="tab" data-tab="business">Business</button>
       <button role="tab" data-tab="interrupts">Interrupts</button>
       <button role="tab" data-tab="owner">Owner levers</button>
       <button role="tab" data-tab="results">Results</button>
@@ -245,6 +247,8 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
 <main>
   <!-- LIVE -->
   <section data-panel="live">
+    <div class="panel" id="onboardPanel" hidden></div>
+    <div id="liveMain">
     <div class="rule">Every event enters the orchestrator first. Nothing publishes on its own.</div>
     <div class="stats">
       <div class="stat"><div class="v" id="sEvents">0</div><div class="l">Events handled</div></div>
@@ -286,6 +290,12 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
         </div>
       </div>
     </div>
+    </div>
+  </section>
+
+  <!-- BUSINESS -->
+  <section data-panel="business" hidden>
+    <div id="business"></div>
   </section>
 
   <!-- INTERRUPTS -->
@@ -298,7 +308,7 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
   <!-- OWNER -->
   <section data-panel="owner" hidden>
     <h2>The owner's four levers</h2>
-    <p class="sub">Human-led, not counted as agents. Set once; the orchestrator checks every item against them. Mirrors <code>owner/</code>.</p>
+    <p class="sub">Human-led, not counted as agents. Set once; the orchestrator checks every item against them. The real ones live in <code id="ownerPath">clients/&lt;slug&gt;/owner/</code>; these are this board's simulation copy, seeded from the client's profile.</p>
     <div class="grid lever-grid">
       <div class="panel lever">
         <h3>Brand voice</h3>
@@ -324,12 +334,6 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
         <p class="sub" style="margin:0 0 6px">Routine content that passes the voice check and stays inside the budget ships on its own. These wait for a yes:</p>
         <div id="approvalChecks"></div>
       </div>
-      <div class="panel lever">
-        <h3>Positioning</h3>
-        <label for="posFor">For</label><input id="posFor">
-        <label for="posWhy">Why us</label><input id="posWhy">
-        <label for="posNot">Not us</label><input id="posNot">
-      </div>
       <div class="panel lever" style="grid-column: 1 / -1">
         <h3>Test the voice gate</h3>
         <p class="sub" style="margin:0 0 6px">Paste any draft. This is the same check the orchestrator runs before anything goes out.</p>
@@ -343,24 +347,25 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
   <!-- RESULTS -->
   <section data-panel="results" hidden>
     <h2>Results log</h2>
-    <p class="sub">Every published item writes a line here. Results &amp; ROI reads it and feeds 01 SIGNALS again. Mirrors <code>logs/results.md</code>.</p>
+    <p class="sub">Every published item writes a line here. Results &amp; ROI reads it and feeds the next round of signals. Mirrors the client's <code>logs/results.md</code>.</p>
     <div class="panel table-wrap"><table><thead><tr><th>Time</th><th>Channel</th><th>Item</th><th>Department</th><th>First-hour result</th></tr></thead><tbody id="resultsBody"></tbody></table></div>
     <h2 style="margin-top:24px">Held for voice review</h2>
-    <p class="sub">Drafts that failed the voice gate. Mirrors <code>queue/held-for-voice-review.md</code>.</p>
+    <p class="sub">Drafts that failed the voice gate. Mirrors the client's <code>queue/held-for-voice-review.md</code>.</p>
     <div class="panel table-wrap"><table><thead><tr><th>Time</th><th>Department</th><th>Draft</th><th>Rule it broke</th></tr></thead><tbody id="heldBody"></tbody></table></div>
     <div style="margin-top:16px"><button class="btn small" id="exportBtn">Download log as Markdown</button></div>
   </section>
 
   <!-- HOW -->
   <section data-panel="how" hidden>
-    <h2>One loop that runs the complete social media of a company</h2>
-    <p class="sub">Signals in, orchestrator in the middle, eight departments doing the work, results feeding back in.</p>
+    <h2>One loop that runs the complete social media and ads of any business</h2>
+    <p class="sub">Each client is onboarded once; everything after that is derived from its profile. Signals in, orchestrator in the middle, eight departments doing the work, results feeding back in.</p>
     <ol class="loop">
-      <li><b>Signals come in</b>Search Console, GA4, Semrush, GBP, Meta, LinkedIn, YouTube and Brand24 watch search demand and mentions all day.</li>
+      <li><b>Onboard the business</b><code>/onboard</code> interviews the owner (business, industry, products and links, website, competitors, audiences, channels, voice, budget), reads the website, product pages and competitors, and writes the client's profile and Brand OS.</li>
+      <li><b>Signals come in</b>Search Console, GA4, Semrush, GBP, Meta, LinkedIn, YouTube and Brand24 watch search demand and mentions all day; <code>/competitor-scan</code> watches the client's competitors.</li>
       <li><b>System of record and owner input</b>HubSpot, Airtable, Drive, Notion, Segment and Supabase hold every customer and asset. The owner sets voice, budget cap, approval bar and positioning once.</li>
       <li><b>The brain</b>Claude reasons and writes, LangGraph runs the agents, Postgres remembers, Midjourney and ElevenLabs make visuals and voice.</li>
       <li><b>Everything enters the orchestrator</b>Collects, Scores, Briefs, Drafts, Schedules, Approves. Every event enters here first and nothing publishes on its own.</li>
-      <li><b>Knowledge layer</b>Every department reads the Brand OS files (voice guide, keyword map, hook bank and the rest) before it writes.</li>
+      <li><b>Knowledge layer</b>Every department reads the client's Brand OS (voice, product catalogue, competitors, keyword map, hook bank and the rest) before it writes. The voice gate adds the client's industry rules.</li>
       <li><b>Eight departments do the work</b>Search Visibility, Market Radar, Content Engine, Creative Studio, Publishing &amp; Social, Reviews &amp; Reputation, Leads &amp; Conversations, Results &amp; ROI.</li>
       <li><b>ENGAGE sends it out</b>Metricool, WordPress, GBP and chat replies reach the audience. Replies, reviews and DMs come back through Reviews &amp; Reputation.</li>
       <li><b>The loop closes</b>Data &amp; Observability feeds Results &amp; ROI, and the results feed Signals again.</li>
@@ -376,32 +381,31 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
   <!-- PROJECT -->
   <section data-panel="project" hidden>
     <h2>Run it yourself</h2>
-    <p class="sub">A ready Claude Code project: the orchestrator rules, nine agents, the eight interrupts as slash commands, the Brand OS tree and the owner's four levers. Fill the templates with your brand, connect your tools, and run it.</p>
+    <p class="sub">A Claude Code project that runs a social media and ads team for any number of businesses: the orchestrator rules, nine agents, onboarding, the interrupts as slash commands, Brand OS templates, industry rule packs and an integrations API.</p>
     <div class="grid lever-grid">
       <div class="panel"><h3>Start</h3><pre class="tree">cd digital_agency
-open board/index.html
 claude
 
 # inside Claude Code
-/agents
-/search-demand-spikes "sliding wardrobe designs +340%"
-run the orchestrator on today's signals</pre></div>
+/onboard                        # set up a business
+node scripts/build-clients.mjs  # refresh the board and API
+/competitor-scan --client &lt;slug&gt;
+/run-signals --client &lt;slug&gt;
+
+open board/index.html</pre></div>
       <div class="panel"><h3>Tree</h3><pre class="tree">.claude/
 ├── agents/      orchestrator + 8 departments
-└── commands/    8 interrupts
-brand-os/
-├── brand-brain/ voice, tone, positioning, messaging
-├── content/     briefs, calendar, hooks, SEO
-├── conversation/ scripts, FAQ, routing
-├── creative/    assets, scripts, specs
-├── reporting/   attribution, KPIs, margin
-├── reputation/  GBP, mentions, reviews
-├── signals-seo/ keywords, ranks, SERP, tracking
-└── social/      playbooks, hashtags, schedule
-board/index.html
-logs/results.md
-owner/           approval-bar, brand-voice, budget-cap, positioning
-queue/           held-for-voice-review, needs-your-ok
+└── commands/    onboard, competitor-scan, run-signals, 8 interrupts
+clients/&lt;slug&gt;/  one folder per business
+├── profile.json business, industry, products, competitors…
+├── research/    what onboarding read, with sources
+├── owner/       voice, positioning, approvals, budget
+├── brand-os/    the playbook, generated from templates
+├── queue/  logs/
+templates/       owner, brand-os, queue, logs, profile.example.json
+api/             integrations API, packs/ (industry rules)
+board/index.html this board
+scripts/         build-clients, team-api, sync-live-data
 CLAUDE.md  README.md  TOOLS.md</pre></div>
     </div>
   </section>
@@ -410,6 +414,7 @@ CLAUDE.md  README.md  TOOLS.md</pre></div>
 <div class="toast" id="toast"></div>
 
 <script src="../api/public/team-rules.js"></script>
+<script src="data/clients.js"></script>
 <script src="data/live.js"></script>
 <script>
 (() => {
@@ -422,7 +427,7 @@ const AGENTS = [
   { id: 'market-radar', name: 'Market Radar', num: 'D2', tools: ['Semrush', 'Brand24', 'Audience research', 'Similarweb', 'Google Alerts'], does: 'Watches competitors and mentions and says what changed in the market.' },
   { id: 'content-engine', name: 'Content Engine', num: 'D3', tools: ['Claude', 'Surfer', 'Frase', 'Grammarly', 'Airtable'], does: 'Brief → Draft → SEO pass → Hook. It cannot post in a voice that is not yours.' },
   { id: 'creative-studio', name: 'Creative Studio', num: 'D4', tools: ['Canva', 'Midjourney', 'Remotion', 'Figma', 'ElevenLabs'], does: 'Turns briefs into visuals, video and voice that match the visual specs.' },
-  { id: 'publishing-social', name: 'Publishing & Social', num: 'D5', tools: ['Metricool', 'WordPress', 'GBP', 'FB & IG', 'LinkedIn', 'TikTok'], does: 'Places approved items on the calendar and sends them out.' },
+  { id: 'publishing-social', name: 'Publishing & Social', num: 'D5', tools: ['Metricool', 'WordPress', 'GBP', 'FB & IG', 'YouTube', 'WhatsApp'], does: 'Places approved items on the calendar and sends them out.' },
   { id: 'reviews-reputation', name: 'Reviews & Reputation', num: 'D6', tools: ['GBP', 'Podium', 'NiceJob', 'Claude', 'Brand24'], does: 'Drafts replies to reviews and mentions. Negative reviews always go to the owner.' },
   { id: 'leads-conversations', name: 'Leads & Conversations', num: 'D7', tools: ['Messenger', 'IG', 'WhatsApp', 'HubSpot', 'Twilio', 'Calendly', 'Front'], does: 'Answers DMs, qualifies leads, wakes the owner only when a lead is real.' },
   { id: 'results-roi', name: 'Results & ROI', num: 'D8', tools: ['Looker', 'BigQuery', 'Metabase', 'Margin watch'], does: 'Reads the results log, reports what worked, feeds findings back into Signals.' },
@@ -435,74 +440,97 @@ const CHANNELS = [
 
 // Each scenario: who works it, drafts it can produce (one picked at random), and gate hints.
 // promise:true means the approval bar's "reads like a promise" rule can trigger.
+// ---------- The client ----------
+// board/data/clients.js is generated by scripts/build-clients.mjs from clients/*/profile.json.
+const CLIENTS = Array.isArray(window.CLIENTS) ? window.CLIENTS : [];
+const CLIENT = (() => {
+  let want = new URLSearchParams(location.search).get('client');
+  try { want = want || localStorage.getItem('smat-board-client'); } catch (e) {}
+  return CLIENTS.find(c => c.slug === want) || CLIENTS[0] || null;
+})();
+// Profile helpers for the simulation: everything it says comes from this client's products, competitors and market.
+const P = (() => {
+  const c = CLIENT || {}, any = a => a[Math.floor(Math.random() * a.length)];
+  const products = (c.products || []).length ? c.products : [{ name: 'your product', category: 'product' }];
+  const comps = (c.competitors || []).map(x => x.name);
+  const p0 = products[0];
+  return {
+    brand: c.name || 'the business', city: (c.market?.regions || [])[0] || 'your city',
+    audience: (c.audiences || [])[0]?.name || 'New customers',
+    product: () => any(products), first: p0, cat: x => (x.category || x.name).toLowerCase(),
+    comp: () => comps.length ? any(comps) : 'A rival brand', comp0: comps[0] || 'A rival brand',
+  };
+})();
+
+// Each scenario: who works it, drafts it can produce (one picked at random), and gate hints.
+// Drafts are built from the client's profile; some are deliberately off-brand so the gates have work to do.
 const INTERRUPTS = [
-  { id: 'search-demand-spikes', title: 'Search demand spikes', flow: 'Semrush flags the spike, Claude drafts the content', source: 'Semrush', placeholder: 'sliding wardrobe designs +340%',
-    route: ['search-visibility', 'content-engine'], channel: 'Blog + IG', approvalKey: null,
+  { id: 'search-demand-spikes', title: 'Search demand spikes', flow: 'Semrush flags the spike, Claude drafts the content', source: 'Semrush', placeholder: `${P.cat(P.first)} ${P.city} +340%`,
+    route: ['search-visibility', 'content-engine'], channel: 'Blog + Instagram', approvalKey: null,
     drafts: [
-      ev => `"${cap(term(ev))}" is trending. Here's how we decide between sliding and hinged shutters for a real Bangalore bedroom.`,
-      ev => `Searching for ${term(ev)}? Three things we measure before we design one, with a finished Whitefield project to show for it.`,
-      ev => `WANT ${term(ev).toUpperCase()}?? LOWEST price in Bangalore, GUARANTEED!!`,
+      ev => `"${cap(term(ev))}" is trending. Here's how ${P.brand} helps you choose the right ${P.product().name}.`,
+      ev => `Searching for ${term(ev)}? Three things to check first, with a real ${P.product().name} example.`,
+      ev => `WANT ${term(ev).toUpperCase()}?? LOWEST price in ${P.city}, GUARANTEED!!`,
     ] },
-  { id: 'competitor-drops-a-promo', title: 'Competitor drops a promo', flow: 'Brand24 flags it, Claude re-briefs the plan, Canva refreshes the creative', source: 'Brand24', placeholder: 'A rival studio: 40% off modular wardrobes this weekend',
-    route: ['market-radar', 'content-engine', 'creative-studio'], channel: 'IG + GBP', approvalKey: 'competitor',
+  { id: 'competitor-drops-a-promo', title: 'Competitor drops a promo', flow: 'Brand24 flags it, Claude re-briefs the plan, Canva refreshes the creative', source: 'Brand24', placeholder: `${P.comp0}: 40% off ${P.cat(P.first)} this weekend`,
+    route: ['market-radar', 'content-engine', 'creative-studio'], channel: 'Instagram + GBP', approvalKey: 'competitor',
     drafts: [
-      () => `Discounts come and go. A wardrobe you'll use every day for years should be planned around your room. Book a design consultation and see it before it's built.`,
-      () => `What goes into a wardrobe that lasts: measured to the room, internals planned around your routine, finishes you can see in a finished home.`,
+      () => { const x = P.product(); return `Offers come and go. Here's what goes into our ${x.name}, and why customers in ${P.city} come back.`; },
+      ev => `Unlike ${ev.split(':')[0]}, we don't need a sale to sell ${P.cat(P.first)}.`,
     ] },
-  { id: 'one-star-review-lands', title: 'One-star review lands', flow: 'GBP alerts, Claude drafts the reply, the owner approves', source: 'GBP', placeholder: '"Installation was two weeks late and nobody called back." – Dana',
+  { id: 'one-star-review-lands', title: 'One-star review lands', flow: 'GBP alerts, Claude drafts the reply, the owner approves', source: 'GBP', placeholder: '"It came two weeks late and nobody called back." – Dana',
     route: ['reviews-reputation'], channel: 'GBP reply', approvalKey: 'negativeReview', alwaysOwner: 'Negative review: the owner approves every reply',
     drafts: [ ev => `Thank you for telling us, ${reviewer(ev)}. This isn't the experience we want for anyone. Please call us so we can look into it and put it right.` ] },
   { id: 'content-calendar-looks-thin', title: 'Content calendar looks thin', flow: 'Claude fills the calendar, Metricool schedules the posts', source: 'Airtable', placeholder: 'Next week: 1 of 4 slots filled',
-    route: ['content-engine', 'publishing-social'], channel: 'IG, Facebook, GBP', approvalKey: null,
+    route: ['content-engine', 'publishing-social'], channel: 'Instagram, Facebook, GBP', approvalKey: null,
     drafts: [
-      () => `Moving into a new flat? Plan the wardrobes before the painters leave. Here's the order we'd do it in.`,
-      () => `Behind the scenes: what our designers measure in the first ten minutes of a bedroom visit.`,
-      () => `Your old wardrobe is ruining your clothes. Don't wait until it's too late.`,
+      () => `New to ${P.cat(P.product())}? Here's how to choose the right one for you.`,
+      () => `Behind the scenes at ${P.brand}: how we make ${P.product().name}.`,
+      () => `Your old ${P.cat(P.first)} is ruining your day. Don't wait until it's too late.`,
     ] },
-  { id: 'a-post-goes-viral', title: 'A post goes viral', flow: 'Claude repurposes it, Meta boosts it', source: 'Meta', placeholder: 'Master-bedroom reveal reel: 48k views in 6h (8x median)',
+  { id: 'a-post-goes-viral', title: 'A post goes viral', flow: 'Claude repurposes it, Meta boosts it', source: 'Meta', placeholder: `${P.first.name} reel: 48k views in 6h (8x median)`,
     route: ['results-roi', 'content-engine', 'publishing-social'], channel: 'Meta boost', approvalKey: null, spend: { channel: 'meta', min: 3000, max: 12000 },
-    drafts: [ () => `The bedroom you loved, as a carousel: the room before, the plan, the shutters, and the internals, one slide each.` ] },
-  { id: 'ranking-drops-a-page', title: 'Ranking drops a page', flow: 'Semrush alerts, Surfer refreshes the content', source: 'Semrush', placeholder: '/wardrobes: #3 → #9 for "modular wardrobe bangalore"',
+    drafts: [ () => `The ${P.product().name} post you loved, as a carousel: the problem, the product, the detail, one slide each.` ] },
+  { id: 'ranking-drops-a-page', title: 'Ranking drops a page', flow: 'Semrush alerts, Surfer refreshes the content', source: 'Semrush', placeholder: `${P.first.url || '/'}: #3 → #9 for "${P.cat(P.first)} ${P.city}"`,
     route: ['search-visibility', 'content-engine', 'publishing-social'], channel: 'WordPress', approvalKey: null,
-    drafts: [ () => `Updated: our guide to modular wardrobes in Bangalore, now with a short answer box, an FAQ, and two new finished projects.` ] },
-  { id: 'ad-creative-fatigues', title: 'Ad creative fatigues', flow: 'Canva rebuilds the creative, Metricool rotates the ads', source: 'Metricool', placeholder: 'Upgraders ad set: frequency 3.8, CTR −34% in 7 days',
+    drafts: [ () => `Updated: our guide to ${P.cat(P.product())} in ${P.city}, now with a short answer box, an FAQ and real photos.` ] },
+  { id: 'ad-creative-fatigues', title: 'Ad creative fatigues', flow: 'Canva rebuilds the creative, Metricool rotates the ads', source: 'Metricool', placeholder: `${P.audience} ad set: frequency 3.8, CTR −34% in 7 days`,
     route: ['results-roi', 'creative-studio', 'publishing-social'], channel: 'Meta ads', approvalKey: null, spend: { channel: 'meta', min: 2000, max: 9000 },
     drafts: [
-      () => `New hook: "Where the dresser goes when the room is 11 by 12." Same audience, fresh creative from a finished project.`,
-      () => `LAST 2 SLOTS!!! Offer ends TONIGHT, act now!`,
+      () => `New hook for ${P.product().name}: one real customer, one problem solved, one clear next step.`,
+      () => `LAST 2 LEFT!!! Offer ends TONIGHT, act now!`,
     ] },
-  { id: 'dm-lead-at-11pm', title: 'DM / lead at 11pm', flow: 'ManyChat auto-replies and wakes the owner only if it is real', source: 'ManyChat', placeholder: 'IG DM: "Hi, can someone visit Saturday for a 3BHK bedroom wardrobe? – Priya, 98450-01420"',
-    route: ['leads-conversations'], channel: 'IG DM', approvalKey: null, lead: true,
-    drafts: [ ev => `Hi ${dmName(ev)}, thanks for getting in touch. We'll reply first thing in the morning. If you'd like to book a design consultation, you can pick a time here.` ] },
+  { id: 'dm-lead-at-11pm', title: 'DM / lead at 11pm', flow: 'ManyChat auto-replies and wakes the owner only if it is real', source: 'ManyChat', placeholder: `IG DM: "Hi, is ${P.first.name} available this Saturday? – Priya, 98450-01420"`,
+    route: ['leads-conversations'], channel: 'Instagram DM', approvalKey: null, lead: true,
+    drafts: [ ev => `Hi ${dmName(ev)}, thanks for getting in touch. We'll reply first thing in the morning.` ] },
 ];
 
 // Ambient signals that run through the loop when no interrupt is fired.
-const AMBIENT = [
-  { id: 'search-demand-spikes', ev: 'walk-in wardrobe ideas +180%' },
-  { id: 'search-demand-spikes', ev: 'loft storage bedroom +95%' },
+const AMBIENT = CLIENT ? [
+  { id: 'search-demand-spikes', ev: `best ${P.cat(P.product())} ${P.city} +180%` },
   { id: 'content-calendar-looks-thin', ev: 'GBP: 0 posts this week' },
-  { id: 'dm-lead-at-11pm', ev: 'FB Messenger: "do you also do kitchens?"' },
-  { id: 'dm-lead-at-11pm', ev: 'Lead form: "Possession in December, need wardrobes for 2 bedrooms – Sam, sam@mail.com"' },
-  { id: 'ranking-drops-a-page', ev: '/bedrooms: #4 → #11' },
-  { id: 'a-post-goes-viral', ev: 'Sliding-vs-hinged reel: 31k views in 4h (5x median)' },
-  { id: 'competitor-drops-a-promo', ev: 'A rival studio: "free loft with every wardrobe"' },
-  { id: 'one-star-review-lands', ev: '"Shutter alignment was off and it took three visits to fix." – Marco' },
-  { id: 'ad-creative-fatigues', ev: 'New homeowners ad: frequency 4.1, CTR −31% in 7 days' },
+  { id: 'dm-lead-at-11pm', ev: `Messenger: "do you deliver outside ${P.city}?"` },
+  { id: 'dm-lead-at-11pm', ev: `Lead form: "Need a quote for ${P.product().name} by December – Sam, sam@mail.com"` },
+  { id: 'ranking-drops-a-page', ev: `${P.product().url || '/'}: #4 → #11` },
+  { id: 'a-post-goes-viral', ev: `${P.product().name} reel: 31k views in 4h (5x median)` },
+  { id: 'competitor-drops-a-promo', ev: `${P.comp()}: "buy one get one" on ${P.cat(P.product())}` },
+  { id: 'one-star-review-lands', ev: '"Felt rushed and it took three calls to fix." – Marco' },
+  { id: 'ad-creative-fatigues', ev: `${P.audience} ad: frequency 4.1, CTR −31% in 7 days` },
   { id: 'score-low', ev: 'Brand24: 1 neutral mention on a forum' },
-];
+] : [];
 
+const PROFILE_BUDGET = CLIENT?.budget || {};
 const DEFAULTS = {
   voice: {
-    para: 'Calm, expert and specific, like a good designer walking you through your own home. We talk about storage, finishes and how a room will feel to live in. Short sentences. No pressure, no countdowns. Every claim is something we can show in a finished project.',
-    dials: { Warmth: 70, Confidence: 85, Playfulness: 25, Formality: 55 },
-    banned: 'mega sale, best in bangalore, no.1, unbeatable, hurry',
+    para: CLIENT?.voice?.words?.length ? `${CLIENT.voice.words.join(', ').replace(/^./, c => c.toUpperCase())}. The full voice is in clients/${CLIENT.slug}/owner/brand-voice.md.` : 'Set the voice with /onboard.',
+    dials: { Warmth: 70, Confidence: 80, Playfulness: 40, Formality: 50 },
+    banned: (CLIENT?.voice?.never || []).join(', '),
   },
-  caps: { meta: 60000, google: 40000 }, // simulation only; the real caps are owner/budget-cap.md
-  holdPct: 90,
-  boostMax: 7500,
-  metaRealCap: 0,
-  approval: { budget: true, edge: true, promise: true, competitor: true, negativeReview: true },
-  positioning: { for: 'New homeowners and upgraders in Bangalore fitting out bedrooms and wardrobes.', why: '(fill in: own factory, in-house designers, materials, installation team…)', not: 'Cheapest-quote contractors and one-size-fits-all flat-pack.' },
+  caps: { meta: PROFILE_BUDGET.meta?.monthlyCap || 60000, google: PROFILE_BUDGET.google?.monthlyCap || 40000 }, // simulation; real caps are the profile's
+  holdPct: PROFILE_BUDGET.holdPct || 90,
+  boostMax: PROFILE_BUDGET.maxIncreasePerDay || 7500,
+  metaRealCap: PROFILE_BUDGET.meta?.monthlyCap || 0,
+  approval: { budget: true, edge: true, promise: true, competitor: true, negativeReview: true, ...(CLIENT?.approvals || {}) },
 };
 const APPROVAL_LABELS = {
   budget: 'Budget changes and spend at the hold line',
@@ -513,10 +541,10 @@ const APPROVAL_LABELS = {
 };
 
 // ---------- State ----------
-const KEY = 'smat-board-v2'; // v2: interiors defaults in ₹; v1 state (skincare, $) is ignored
+const KEY = `smat-board-v3:${CLIENT ? CLIENT.slug : 'none'}`; // one saved state per client
 let S = load();
 function fresh() {
-  return { settings: structuredClone(DEFAULTS), spend: { meta: 42000, google: 15500 }, queue: [], held: [], results: [], thread: [], stats: { events: 0, shipped: 0 }, realSeen: {} };
+  return { settings: structuredClone(DEFAULTS), spend: { meta: Math.round(DEFAULTS.caps.meta * 0.7), google: Math.round(DEFAULTS.caps.google * 0.4) }, queue: [], held: [], results: [], thread: [], stats: { events: 0, shipped: 0 }, realSeen: {} };
 }
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); return Object.assign(fresh(), s, { settings: Object.assign(structuredClone(DEFAULTS), s.settings) }); } } catch (e) {}
@@ -539,9 +567,19 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 // ---------- The voice gate ----------
 // The rules live in ../api/public/team-rules.js, shared with the integrations API so the two can't drift.
+// This client's rules: base rules, its industry packs, competitors, brand terms, products, and the never-list lever.
+let rulesMemo = null;
+function rules() {
+  if (!window.TeamRules) return null;
+  const banned = S.settings.voice.banned;
+  if (rulesMemo && rulesMemo.banned === banned) return rulesMemo.r;
+  const r = CLIENT?.rules || {}, packs = (r.packs || ['general']).map(id => (window.PACKS || {})[id]).filter(Boolean);
+  rulesMemo = { banned, r: window.TeamRules.create({ ...r, packs, banned: banned.split(',') }) };
+  return rulesMemo.r;
+}
 function checkVoice(text) {
-  if (!window.TeamRules) return { pass: false, fails: ['Rules file ../api/public/team-rules.js did not load'], promise: true };
-  return window.TeamRules.checkVoice(text, S.settings.voice.banned.split(','));
+  const r = rules();
+  return r ? r.checkVoice(text) : { pass: false, fails: ['Rules file ../api/public/team-rules.js did not load'], promise: true, promises: [] };
 }
 
 // ---------- The budget gate ----------
@@ -641,7 +679,7 @@ async function run(scenarioId, ev, manual) {
   await step(0, 'orchestrator', `${tag('orchestrator')} collects from ${esc(sc.source)}: <span class="b">${esc(ev)}</span>`);
   const score = manual ? rand(72, 96) : rand(61, 94);
   await step(1, 'orchestrator', `${tag('orchestrator')} scores: <span class="g">${score}/100</span> · act`);
-  await step(2, 'orchestrator', `${tag('orchestrator')} briefs → ${sc.route.map(r => `<span class="a">${r}</span>`).join(', ')} · reads brand-os/ first`);
+  await step(2, 'orchestrator', `${tag('orchestrator')} briefs → ${sc.route.map(r => `<span class="a">${r}</span>`).join(', ')} · reads clients/${esc(CLIENT.slug)}/brand-os/ first`);
 
   // Departments draft
   let leadReal = false;
@@ -649,7 +687,7 @@ async function run(scenarioId, ev, manual) {
     const a = AGENTS.find(x => x.id === r);
     let note = { 'search-visibility': 'confirms intent and target page against keyword-map.md', 'market-radar': 'logs evidence, threat level medium; re-brief: answer with proof, not price', 'content-engine': 'Brief → Draft → SEO pass → Hook', 'creative-studio': 'builds 1080×1350 + 1080×1920 per visual-specs.md', 'publishing-social': 'fits it to posting-schedule.md', 'reviews-reputation': 'pulls review + HubSpot record, drafts from gbp-response.md', 'leads-conversations': 'auto-replies from auto-reply-scripts.md, qualifies with routing-rules.md', 'results-roi': 'confirms against the channel median' }[r];
     if (r === 'leads-conversations') {
-      const lead = window.TeamRules ? window.TeamRules.leadSignals(ev) : { hits: [], real: false };
+      const lead = rules() ? rules().leadSignals(ev) : { hits: [], real: false };
       leadReal = lead.real;
       note += ` · ${lead.hits.length} of 4 lead signals${lead.hits.length ? ' (' + lead.hits.join(', ') + ')' : ''} → ${leadReal ? '<span class="g">real lead</span>' : 'not a lead, let the owner sleep'}`;
     }
@@ -680,7 +718,7 @@ async function run(scenarioId, ev, manual) {
   } else if (sc.alwaysOwner && ap.negativeReview) ownerWhy = sc.alwaysOwner;
   else if (sc.approvalKey === 'competitor' && ap.competitor) ownerWhy = 'Reply to a competitor promo: the owner decides';
   else if (!b.pass && ap.budget) ownerWhy = `Budget: ${b.note}`;
-  else if (v.promise && ap.promise) ownerWhy = 'Reads like a promise (price, guarantee, result or availability)';
+  else if (v.promise && ap.promise) ownerWhy = `Reads like a promise (${v.promises.join(', ')})`;
   else if (sc.lead && leadReal) ownerWhy = 'Real lead after hours: auto-reply sent, owner woken to follow up';
 
   if (v.pass && ownerWhy) {
@@ -737,7 +775,7 @@ function decide(id, approve) {
 // ---------- Real data ----------
 // board/data/live.js is written by scripts/sync-live-data.mjs (Windsor.ai). Real signals go through
 // the same orchestrator steps as simulated ones, but only ever reach the owner: the board reads Meta, it never writes to it.
-const DATA = window.LIVE_DATA || null;
+const DATA = (CLIENT && window.LIVE_DATA?.clients?.[CLIENT.slug]) || null;
 const LIVE = DATA?.meta?.monthToDate ? DATA : null;           // Meta Ads present and readable
 const GBP = Array.isArray(DATA?.gbp?.reviews) ? DATA.gbp : null; // Google Business Profile present and readable
 function money(n, cur) { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: 0 }).format(n); } catch (e) { return `${cur} ${Math.round(n)}`; } }
@@ -821,7 +859,7 @@ async function runReal() {
     log(`<span class="g">▲ real signal</span> ${sig.platform === 'GBP' ? 'Google Business Profile' : 'Meta Ads' + (LIVE?.meta.account.name ? ' · ' + esc(LIVE.meta.account.name) : '')}`);
     await step(0, 'orchestrator', `${tag('orchestrator')} collects from ${esc(DATA.source)}: <span class="b">${esc(sig.ev)}</span>`);
     await step(1, 'orchestrator', `${tag('orchestrator')} scores: <span class="g">${sig.score}/100</span> · act`);
-    await step(2, 'orchestrator', `${tag('orchestrator')} briefs → <span class="a">${sig.dept}</span> · reads brand-os/ first`);
+    await step(2, 'orchestrator', `${tag('orchestrator')} briefs → <span class="a">${sig.dept}</span> · reads clients/${esc(CLIENT.slug)}/brand-os/ first`);
     await step(3, sig.dept, `${tag(sig.dept)} ${esc(sig.title)}: drafts the fix for the owner. The board only reads; changes go through the owner.`, 650);
     renderPipeline(5);
     log(`<span class="y">● stops and calls the owner</span> · queue/needs-your-ok.md · ${esc(sig.why)}`);
@@ -915,27 +953,76 @@ function renderLevers() {
   $('#boostMax').value = st.boostMax;
   $('#approvalChecks').innerHTML = Object.entries(APPROVAL_LABELS).map(([k, l]) => `<label class="check"><input type="checkbox" data-ap="${k}" ${st.approval[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('');
   $('#realCapWrap').innerHTML = LIVE ? `<label for="metaRealCap">Meta monthly cap · real account (${esc(LIVE.meta.currency)})</label><input id="metaRealCap" type="number" min="0" value="${st.metaRealCap || ''}" placeholder="Not set">` : '';
-  $('#posFor').value = st.positioning.for; $('#posWhy').value = st.positioning.why; $('#posNot').value = st.positioning.not;
 }
 function bindLevers() {
   const st = () => S.settings;
   $('#voicePara').addEventListener('input', e => { st().voice.para = e.target.value; save(); });
-  $('#bannedWords').addEventListener('input', e => { st().voice.banned = e.target.value; save(); });
+  $('#bannedWords').addEventListener('input', e => { st().voice.banned = e.target.value; rulesMemo = null; save(); });
   $('#dials').addEventListener('input', e => { const k = e.target.dataset.dial; if (!k) return; st().voice.dials[k] = +e.target.value; e.target.nextElementSibling.textContent = e.target.value; save(); });
   $('#capInputs').addEventListener('input', e => { const k = e.target.dataset.cap; if (!k) return; st().caps[k] = Math.max(1, +e.target.value || 1); renderMeters(); save(); });
   $('#realCapWrap').addEventListener('change', e => { if (e.target.id !== 'metaRealCap') return; st().metaRealCap = Math.max(0, +e.target.value || 0); renderReal(); renderMeters(); save(); enqueueReal(); });
   $('#holdPct').addEventListener('input', e => { st().holdPct = Math.min(100, Math.max(50, +e.target.value || 90)); renderMeters(); save(); });
   $('#boostMax').addEventListener('input', e => { st().boostMax = Math.max(0, +e.target.value || 0); save(); });
   $('#approvalChecks').addEventListener('change', e => { const k = e.target.dataset.ap; if (k) { st().approval[k] = e.target.checked; save(); } });
-  ['For', 'Why', 'Not'].forEach(k => $('#pos' + k).addEventListener('input', e => { st().positioning[k.toLowerCase()] = e.target.value; save(); }));
   $('#resetSpend').addEventListener('click', () => { S.spend = { meta: 0, google: 0 }; renderMeters(); save(); toast('Spend reset for the month'); });
   $('#gateBtn').addEventListener('click', () => {
     const v = checkVoice($('#gateIn').value);
     $('#gateOut').innerHTML = v.pass
-      ? `<span class="tag ok">pass</span> Sounds like the brand.${v.promise ? ' <span class="tag warn">reads like a promise</span> It would wait for the owner.' : ' It would ship on its own.'}`
+      ? `<span class="tag ok">pass</span> Sounds like the brand.${v.promise ? ` <span class="tag warn">reads like a promise: ${esc(v.promises.join(', '))}</span> It would wait for the owner.` : ' It would ship on its own.'}`
       : `<span class="tag bad">held</span> It doesn't sound like the brand, so it doesn't go out.<ul>${v.fails.map(f => `<li>${esc(f)}</li>`).join('')}</ul>`;
   });
 }
+
+// ---------- Business profile and onboarding ----------
+const link = (url, text) => /^https?:\/\//.test(url || '') ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text || url)}</a>` : esc(text || '');
+function renderBusiness() {
+  const el = $('#business');
+  if (!CLIENT) { el.innerHTML = onboardingHtml(); return; }
+  const c = CLIENT, packs = (c.industry?.packs || []).map(id => (window.PACKS || {})[id]).filter(Boolean);
+  const m = c.market || {};
+  el.innerHTML = `<h2>${esc(c.name)} ${c.status === 'approved' ? '<span class="tag ok">approved</span>' : '<span class="tag warn">draft: the owner reviews it</span>'}</h2>
+    <p class="sub">${esc(c.description || '')}${c.website ? ` · ${link(c.website, 'website')}` : ''}</p>
+    <div class="grid lever-grid">
+      <div class="panel"><h3>Industry</h3><p>${esc(c.industry?.summary || '')}</p>
+        <ul class="findings" style="border:0;padding:0;margin:8px 0 0">${packs.map(p => `<li><b>${esc(p.label)}</b>${p.notes ? `: ${esc(p.notes)}` : ''}</li>`).join('')}</ul></div>
+      <div class="panel"><h3>Market</h3><p>${esc([m.country, m.currency, m.timezone].filter(Boolean).join(' · '))}</p><p class="sub" style="margin:4px 0 0">Languages: ${esc((m.languages || []).join(', ') || '–')} · Regions: ${esc((m.regions || []).join(', ') || '–')}</p>
+        <p class="sub" style="margin:8px 0 0">Channels: ${esc((c.channels || []).join(', '))}</p></div>
+      <div class="panel"><h3>Audiences</h3>${(c.audiences || []).map(a => `<p><b>${esc(a.name)}</b><br><span class="sub">${esc(a.description || '')}</span></p>`).join('') || '<p class="empty">None yet.</p>'}</div>
+    </div>
+    <h2 style="margin-top:24px">Products and services</h2>
+    <div class="panel table-wrap"><table><thead><tr><th>Name</th><th>Category</th><th>Link</th><th>Notes</th></tr></thead><tbody>
+      ${(c.products || []).map(x => `<tr><td>${esc(x.name)}</td><td>${esc(x.category || '')}</td><td>${link(x.url, x.url ? 'open' : '')}</td><td>${esc(x.notes || '')}</td></tr>`).join('')}</tbody></table></div>
+    <h2 style="margin-top:24px">Competitors</h2>
+    <p class="sub">Watched by Market Radar and <code>/competitor-scan</code>. Naming them in copy fails the voice gate.</p>
+    <div class="panel table-wrap"><table><thead><tr><th>Name</th><th>Website</th><th>Social</th><th>Notes</th></tr></thead><tbody>
+      ${(c.competitors || []).map(x => `<tr><td>${esc(x.name)}</td><td>${link(x.website, x.website ? 'open' : '')}</td><td>${Object.entries(x.social || {}).map(([k, u]) => link(u, k)).join(' · ')}</td><td>${esc(x.notes || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">None yet.</td></tr>'}</tbody></table></div>
+    <p class="sub" style="margin-top:16px">Source of truth: <code>clients/${esc(c.slug)}/profile.json</code>. Edit it (or run <code>/onboard</code> again), then <code>node scripts/build-clients.mjs</code>.</p>`;
+}
+function onboardingHtml() {
+  return `<div class="real-head"><h3>Set up your first business</h3><span class="tag mute">no clients yet</span></div>
+    <p class="sub">This team works for any business in any industry. Everything it does is derived from one onboarding, so start there:</p>
+    <ol class="loop" style="margin:0">
+      <li><b>Run /onboard in Claude Code</b>It interviews the owner (business, industry, products and links, website, competitors, audiences, channels, voice, budget), reads the website, product pages and competitors, and writes the client's profile and Brand OS.</li>
+      <li><b>Build</b><code>node scripts/build-clients.mjs</code> validates the profile and refreshes this board and the integrations API.</li>
+      <li><b>Reload this page</b>Pick the client at the top. Add more clients any time with <code>/onboard</code>.</li>
+    </ol>`;
+}
+function renderClientChrome() {
+  const sel = $('#clientSel');
+  if (CLIENTS.length) {
+    sel.innerHTML = CLIENTS.map(c => `<option value="${esc(c.slug)}"${c === CLIENT ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+    sel.hidden = false;
+    $('#ownerPath').textContent = `clients/${CLIENT.slug}/owner/`;
+  }
+  $('#onboardPanel').hidden = Boolean(CLIENT);
+  $('#onboardPanel').innerHTML = CLIENT ? '' : onboardingHtml();
+  $('#liveMain').hidden = !CLIENT;
+  if (!CLIENT) $('#cards').innerHTML = '<p class="empty">Set up a business with /onboard first; the interrupts are drafted for its products and competitors.</p>';
+}
+$('#clientSel').addEventListener('change', e => {
+  try { localStorage.setItem('smat-board-client', e.target.value); } catch (err) {}
+  location.search = '?client=' + encodeURIComponent(e.target.value);
+});
 
 // ---------- Wiring ----------
 document.querySelectorAll('nav [data-tab]').forEach(b => b.addEventListener('click', () => {
@@ -966,13 +1053,14 @@ const t0 = Date.now();
 setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); $('#clock').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; }, 1000);
 
 // Boot
-renderCards(); renderLevers(); bindLevers(); renderAll();
-(async () => {
+renderClientChrome(); renderBusiness();
+if (CLIENT) { renderCards(); renderLevers(); bindLevers(); renderAll(); }
+if (CLIENT) (async () => {
   log(`<span class="t">connecting agents…</span>`);
   for (const a of AGENTS) { await sleep(110); log(`<span class="g">●</span> ${tag(a.id)} online · ${a.tools.slice(0, 3).join(', ')}`); }
   log(`${tag('orchestrator')} the one rule: every event enters here first. Nothing publishes on its own.`);
   $('#live').classList.add('on'); $('#liveText').textContent = 'LIVE';
-  if (!S.thread.length) S.thread.push({ who: 'agent', t: now(), text: 'Morning! Routine content is running. I\'ll text you only when something needs a yes.' });
+  if (!S.thread.length) S.thread.push({ who: 'agent', t: now(), text: `Morning! Routine content for ${CLIENT.name} is running. I'll text you only when something needs a yes.` });
   renderThread();
   enqueueReal(); await running;
   scheduleAmbient();

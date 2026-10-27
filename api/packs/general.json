@@ -1,0 +1,9 @@
+{
+  "id": "general",
+  "label": "General (any business)",
+  "notes": "Base rules only. Use when no industry pack fits; add sector packs as needed.",
+  "fail": [],
+  "promise": [],
+  "terms": [],
+  "productWords": []
+}

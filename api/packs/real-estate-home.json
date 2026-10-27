@@ -1,0 +1,41 @@
+{
+  "id": "real-estate-home",
+  "label": "Real estate, home and interiors (developers, interiors, furniture, home services)",
+  "notes": "Possession dates, RERA details, timelines and warranties are promises. Renders must be labelled.",
+  "fail": [],
+  "promise": [
+    {
+      "pattern": "\\bpossession\\s+(?:in|by|from)\\b",
+      "label": "possession date"
+    },
+    {
+      "pattern": "\\bready[\\s-]to[\\s-]move\\b",
+      "label": "availability claim"
+    },
+    {
+      "pattern": "\\brera\\b",
+      "label": "RERA detail"
+    }
+  ],
+  "terms": [
+    "RERA",
+    "UPVC",
+    "ACRYLIC",
+    "GLOSS",
+    "MATTE"
+  ],
+  "productWords": [
+    "wardrobe",
+    "kitchen",
+    "bedroom",
+    "interior",
+    "flat",
+    "apartment",
+    "villa",
+    "plot",
+    "re:\\d\\s?bhk\\b",
+    "sofa",
+    "furniture",
+    "site visit"
+  ]
+}

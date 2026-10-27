@@ -61,7 +61,7 @@ function metaSignals(data, { metaMonthlyCap, holdPct }, signals, findings) {
     });
   }
 
-  if (!metaMonthlyCap) findings.push(`No META_MONTHLY_CAP is set, so the budget gate can't run on this account (${cur}).`);
+  if (!metaMonthlyCap) findings.push(`No monthly Meta cap is set in the client's profile, so every spend change waits for the owner (${cur}).`);
   else if (s.spend >= metaMonthlyCap * holdPct / 100) signals.push({
     id: `meta-budget-${metaMonthlyCap}-${data.fetchedAt.slice(0, 7)}`, platform: 'meta', dept: 'publishing-social', kind: 'budget', title: 'Meta budget at the hold line', score: 92,
     detail: `${money(s.spend)} spent this month, ${Math.round(s.spend / metaMonthlyCap * 100)}% of the ${money(metaMonthlyCap)} cap`,
