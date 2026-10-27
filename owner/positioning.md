@@ -3,12 +3,13 @@
 _Who we are for, and why us._  
 OWNER INPUT · human-led · not counted as an agent.
 
-_Example (a skincare studio):_
+> **DRAFT for the owner to correct.** Audiences come from the ad sets already running; everything else _(confirm)_.
 
-- **For:** busy professionals, 25–45, who want calm, healthy skin without a 12-step routine.
-- **Category:** independent skin studio with treatments and a small, curated shelf.
-- **Why us:** licensed estheticians, routines built around three products, real results we can show.
-- **Not us:** discount chains, miracle cures, influencer hype.
-- **Price stance:** we do not compete on discounts. We answer promos with proof, not price.
-
-_Replace with your own brand._
+- **For:**
+  - New homeowners in Bangalore fitting out a flat for the first time (ad set: NewHomeOwners)
+  - Upgraders, often higher-income households, redoing bedrooms and wardrobes in an existing home (ad set: Upgraders_HNI_City)
+- **Category:** custom wardrobes and bedroom interiors, designed and installed. _(confirm: also kitchens or full-home interiors?)_
+- **Why us:** _(fill in: e.g. own factory, in-house designers, materials, installation team, years in Bangalore)_
+- **Not us:** cheapest-quote contractors and one-size-fits-all flat-pack.
+- **Price stance:** _(confirm)_ We answer competitor offers with design and finish quality, not matching discounts.
+- **Service area:** _(fill in the Bangalore areas you cover)_

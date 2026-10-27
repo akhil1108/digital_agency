@@ -1,8 +1,8 @@
 # Hook bank
 
-- "Three products. That is the whole routine."
-- "What we actually tell clients on day one."
-- "Myth: more steps means better skin."
-- "Before you buy another serum, read this."
-- "The 30-second habit our estheticians swear by."
-- "Real client, week 1 vs week 8 (no filter)."
+- "Moving into a new flat? Plan the wardrobes before the painters leave."
+- "Three things we check in every bedroom before designing a wardrobe."
+- "Sliding or hinged shutters: what actually fits your room."
+- "Before and after: a master bedroom in <area>." _(real project only)_
+- "Where the dresser goes when the room is 11 by 12."
+- "What 'internals' means, and why they matter more than the shutters."

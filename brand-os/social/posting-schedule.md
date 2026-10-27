@@ -1,10 +1,9 @@
 # Posting schedule
 
-| Channel | Days | Time (local) |
+_(confirm against Instagram and Facebook insights once connected)_
+
+| Channel | Days | Time (IST) |
 |---|---|---|
-| IG | Mon, Wed, Fri | 12:00, 19:00 |
-| TikTok | Tue, Thu, Sat | 18:00 |
-| LinkedIn | Tue, Thu | 08:30 |
-| Facebook | Wed | 12:00 |
-| GBP | Fri | 09:00 |
-| Blog | Wed | 07:00 |
+| Instagram | Mon, Wed, Sat | 19:30 |
+| Facebook | Thu | 20:00 |
+| GBP | Fri | 10:00 |

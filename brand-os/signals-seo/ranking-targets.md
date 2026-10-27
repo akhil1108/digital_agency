@@ -2,5 +2,7 @@
 
 | Page | Keyword | Target | Alert if below |
 |---|---|---|---|
-| /blog/3-step-routine | simple skincare routine | top 3 | 6 |
-| /services/hydrafacial | hydrafacial cost | top 5 | 10 |
+| /wardrobes | modular wardrobe bangalore | top 5 | 10 |
+| GBP listing | wardrobe designers near me | local pack top 3 | 5 |
+
+Pages are placeholders until the site map is confirmed.

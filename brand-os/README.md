@@ -1,7 +1,10 @@
 # Brand OS
 
-The playbook. Every department reads the relevant folder before it writes. All files are templates:
-replace the examples with your brand.
+The playbook. Every department reads the relevant folder before it writes.
+
+**Status: drafted for Oaktree from the Meta account's audiences and ad sets.** Lines marked _(confirm)_
+are educated guesses and _(fill in)_ / _(set)_ are facts only the owner has: prices, timelines,
+warranties, service areas, targets. Agents must not invent them; they leave a blank or ask.
 
 | Folder | Read by | What is in it |
 |---|---|---|

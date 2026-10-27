@@ -3,17 +3,16 @@
 _The ceiling the orchestrator checks before any spend._  
 OWNER INPUT · human-led · not counted as an agent.
 
-| Channel | Monthly cap | Hold and ask at |
+The Meta ad account bills in **INR**. Set the cap here and as `META_MONTHLY_CAP` on the integrations API
+(and in the board's Owner levers) so the budget gate can run.
+
+| Channel | Monthly cap (INR) | Hold and ask at |
 |---|---|---|
-| Meta (FB & IG) ads + boosts | $1,200 | 90% |
-| TikTok ads | $600 | 90% |
-| Google Ads | $800 | 90% |
-| Tools and subscriptions | $400 | 100% |
-| **Total** | **$3,000** | |
+| Meta (FB & IG) ads | _(set)_ | 90% |
+| Google Ads | _(set, if used)_ | 90% |
+| Tools and subscriptions | _(set)_ | 100% |
 
 ## Rules
-- Any single boost over $150 waits for the owner, even under the cap.
+- Any single budget increase above _(set)_ INR a day waits for the owner, even under the cap.
 - Raising a cap is always an owner decision.
 - At the hold line: stop new spend on that channel, keep everything else running, text the owner.
-
-_Replace with your own numbers._
