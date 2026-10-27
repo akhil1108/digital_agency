@@ -315,7 +315,7 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
         <div id="realCapWrap"></div>
         <label for="holdPct">Hold and ask at (% of cap)</label>
         <input id="holdPct" type="number" min="50" max="100">
-        <label for="boostMax">Any single boost over (₹) waits for the owner</label>
+        <label for="boostMax">Any single boost or budget increase over (₹) waits for the owner</label>
         <input id="boostMax" type="number" min="0">
         <div style="margin-top:10px"><button class="btn small" id="resetSpend">Reset this month's spend</button></div>
       </div>
@@ -409,6 +409,7 @@ CLAUDE.md  README.md  TOOLS.md</pre></div>
 <footer>AI Native Social Media Agent Team · this board is a simulation: no tools are connected and nothing is posted. State is kept in this browser only.</footer>
 <div class="toast" id="toast"></div>
 
+<script src="../api/public/team-rules.js"></script>
 <script src="data/live.js"></script>
 <script>
 (() => {
@@ -429,7 +430,6 @@ const AGENTS = [
 const STAGES = ['Collects', 'Scores', 'Briefs', 'Drafts', 'Schedules', 'Approves'];
 const CHANNELS = [
   { id: 'meta', name: 'Meta (FB & IG)' },
-  { id: 'tiktok', name: 'TikTok ads' },
   { id: 'google', name: 'Google Ads' },
 ];
 
@@ -497,7 +497,7 @@ const DEFAULTS = {
     dials: { Warmth: 70, Confidence: 85, Playfulness: 25, Formality: 55 },
     banned: 'mega sale, best in bangalore, no.1, unbeatable, hurry',
   },
-  caps: { meta: 60000, tiktok: 30000, google: 40000 },
+  caps: { meta: 60000, google: 40000 }, // simulation only; the real caps are owner/budget-cap.md
   holdPct: 90,
   boostMax: 7500,
   metaRealCap: 0,
@@ -516,7 +516,7 @@ const APPROVAL_LABELS = {
 const KEY = 'smat-board-v2'; // v2: interiors defaults in ₹; v1 state (skincare, $) is ignored
 let S = load();
 function fresh() {
-  return { settings: structuredClone(DEFAULTS), spend: { meta: 42000, tiktok: 23500, google: 15500 }, queue: [], held: [], results: [], thread: [], stats: { events: 0, shipped: 0 }, realSeen: {} };
+  return { settings: structuredClone(DEFAULTS), spend: { meta: 42000, google: 15500 }, queue: [], held: [], results: [], thread: [], stats: { events: 0, shipped: 0 }, realSeen: {} };
 }
 function load() {
   try { const raw = localStorage.getItem(KEY); if (raw) { const s = JSON.parse(raw); return Object.assign(fresh(), s, { settings: Object.assign(structuredClone(DEFAULTS), s.settings) }); } } catch (e) {}
@@ -538,24 +538,10 @@ function dmName(ev) { const m = ev.match(/[–-]\s*([A-Z][a-z]+)/); return m ? m
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2200); }
 
 // ---------- The voice gate ----------
-// Same rules as brand-os/brand-brain/tone-rules.md.
-const PROMISE = /(\b(guarantee[ds]?|100%|results in \d+|free|only \d+ (spots|slots|left)|available (today|now)|\d+[- ]?years? warranty|lifetime warranty|(delivered|installed|ready) in \d+|lowest price|cheapest)\b|\d+\s?% off|[₹$]\s?\d|\b(rs\.?|inr)\s?\d)/i;
-const URGENCY = /\b(act now|last chance|ends (tonight|today)|before it'?s too late|hurry|don'?t miss|last \d+ (slots?|spots?)|limited (time|period) offer)\b/i;
-const FEAR = /\b(aging faster|ruin(ing|s)?|damage|ugly|ashamed|too late|embarrass(ed|ing))\b/i;
-const MEDICAL = /\b(cures?|treats? (acne|eczema|rosacea)|clinically proven|heal(s)? )/i;
+// The rules live in ../api/public/team-rules.js, shared with the integrations API so the two can't drift.
 function checkVoice(text) {
-  const fails = [];
-  const caps = (text.match(/\b[A-Z]{3,}\b/g) || []).filter(w => !['SPF', 'FAQ', 'SEO', 'GBP', 'DM', 'BLR', 'HNI', 'BHK', 'IST', 'INR', 'MDF', 'HDF', 'PVC', 'LED'].includes(w));
-  if (caps.length) fails.push(`ALL CAPS hype (${[...new Set(caps)].slice(0, 3).join(', ')})`);
-  if ((text.match(/!/g) || []).length > 1) fails.push('More than one exclamation mark');
-  if (URGENCY.test(text)) fails.push('False urgency');
-  if (FEAR.test(text)) fails.push('Fear-based hook');
-  if (MEDICAL.test(text)) fails.push('Medical claim');
-  const banned = S.settings.voice.banned.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
-  const hit = banned.filter(w => text.toLowerCase().includes(w));
-  if (hit.length) fails.push(`Owner's "never" list: ${hit.slice(0, 3).join(', ')}`);
-  const promise = PROMISE.test(text);
-  return { pass: fails.length === 0, fails: [...new Set(fails)], promise };
+  if (!window.TeamRules) return { pass: false, fails: ['Rules file ../api/public/team-rules.js did not load'], promise: true };
+  return window.TeamRules.checkVoice(text, S.settings.voice.banned.split(','));
 }
 
 // ---------- The budget gate ----------
@@ -601,7 +587,7 @@ function renderMeters() {
   $('#meters').innerHTML = CHANNELS.map(c => {
     const cap = S.settings.caps[c.id], sp = S.spend[c.id], pct = Math.min(100, sp / cap * 100);
     const cls = pct >= S.settings.holdPct ? 'bad' : pct >= S.settings.holdPct - 15 ? 'warn' : '';
-    return `<div class="meter"><div class="row"><span>${c.name}${LIVE ? ' · sim' : ''}</span><span>₹${sp.toLocaleString('en-IN')} / ₹${cap.toLocaleString('en-IN')}</span></div><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div></div>`;
+    return `<div class="meter"><div class="row"><span>${c.name} · sim</span><span>₹${sp.toLocaleString('en-IN')} / ₹${cap.toLocaleString('en-IN')}</span></div><div class="track"><div class="fill ${cls}" style="width:${pct}%"></div></div></div>`;
   }).join('') + (LIVE ? realMeter() : '');
 }
 function realMeter() {
@@ -663,9 +649,9 @@ async function run(scenarioId, ev, manual) {
     const a = AGENTS.find(x => x.id === r);
     let note = { 'search-visibility': 'confirms intent and target page against keyword-map.md', 'market-radar': 'logs evidence, threat level medium; re-brief: answer with proof, not price', 'content-engine': 'Brief → Draft → SEO pass → Hook', 'creative-studio': 'builds 1080×1350 + 1080×1920 per visual-specs.md', 'publishing-social': 'fits it to posting-schedule.md', 'reviews-reputation': 'pulls review + HubSpot record, drafts from gbp-response.md', 'leads-conversations': 'auto-replies from auto-reply-scripts.md, qualifies with routing-rules.md', 'results-roi': 'confirms against the channel median' }[r];
     if (r === 'leads-conversations') {
-      const signals = [/book|price|cost|available|visit|possession|need/i.test(ev), /saturday|sunday|monday|tuesday|wednesday|thursday|friday|tomorrow|\d{1,2}(am|pm)|january|february|march|april|may|june|july|august|september|october|november|december/i.test(ev), /\d{5}-?\d{5}|\d{3}-\d{4}|@/.test(ev), /wardrobe|bedroom|kitchen|interior|\dbhk/i.test(ev)].filter(Boolean).length;
-      leadReal = signals >= 2;
-      note += ` · ${signals} of 4 lead signals → ${leadReal ? '<span class="g">real lead</span>' : 'not a lead, let the owner sleep'}`;
+      const lead = window.TeamRules ? window.TeamRules.leadSignals(ev) : { hits: [], real: false };
+      leadReal = lead.real;
+      note += ` · ${lead.hits.length} of 4 lead signals${lead.hits.length ? ' (' + lead.hits.join(', ') + ')' : ''} → ${leadReal ? '<span class="g">real lead</span>' : 'not a lead, let the owner sleep'}`;
     }
     await step(3, r, `${tag(r)} ${a.tools[0]}: ${note}`, 650);
   }
@@ -924,7 +910,7 @@ function renderLevers() {
   $('#voicePara').value = st.voice.para;
   $('#bannedWords').value = st.voice.banned;
   $('#dials').innerHTML = Object.entries(st.voice.dials).map(([k, v]) => `<div class="dial"><span>${k}</span><input type="range" min="0" max="100" value="${v}" data-dial="${k}" aria-label="${k}"><span>${v}</span></div>`).join('');
-  $('#capInputs').innerHTML = CHANNELS.map(c => `<label for="cap-${c.id}">${c.name} monthly cap (₹)</label><input id="cap-${c.id}" type="number" min="0" data-cap="${c.id}" value="${st.caps[c.id]}">`).join('');
+  $('#capInputs').innerHTML = CHANNELS.map(c => `<label for="cap-${c.id}">${c.name} monthly cap (₹, simulation)</label><input id="cap-${c.id}" type="number" min="0" data-cap="${c.id}" value="${st.caps[c.id]}">`).join('');
   $('#holdPct').value = st.holdPct;
   $('#boostMax').value = st.boostMax;
   $('#approvalChecks').innerHTML = Object.entries(APPROVAL_LABELS).map(([k, l]) => `<label class="check"><input type="checkbox" data-ap="${k}" ${st.approval[k] ? 'checked' : ''}> ${esc(l)}</label>`).join('');
@@ -942,7 +928,7 @@ function bindLevers() {
   $('#boostMax').addEventListener('input', e => { st().boostMax = Math.max(0, +e.target.value || 0); save(); });
   $('#approvalChecks').addEventListener('change', e => { const k = e.target.dataset.ap; if (k) { st().approval[k] = e.target.checked; save(); } });
   ['For', 'Why', 'Not'].forEach(k => $('#pos' + k).addEventListener('input', e => { st().positioning[k.toLowerCase()] = e.target.value; save(); }));
-  $('#resetSpend').addEventListener('click', () => { S.spend = { meta: 0, tiktok: 0, google: 0 }; renderMeters(); save(); toast('Spend reset for the month'); });
+  $('#resetSpend').addEventListener('click', () => { S.spend = { meta: 0, google: 0 }; renderMeters(); save(); toast('Spend reset for the month'); });
   $('#gateBtn').addEventListener('click', () => {
     const v = checkVoice($('#gateIn').value);
     $('#gateOut').innerHTML = v.pass
