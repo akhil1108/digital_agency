@@ -1,0 +1,49 @@
+{
+  "slug": "example-business",
+  "name": "Example Business",
+  "status": "draft",
+  "description": "What the business does, for whom, and where, in two or three sentences.",
+  "industry": {
+    "summary": "e.g. D2C skincare brand / family restaurant chain / interiors studio / test-prep institute",
+    "packs": ["general"]
+  },
+  "website": "https://example.com",
+  "market": {
+    "country": "IN",
+    "currency": "INR",
+    "timezone": "Asia/Kolkata",
+    "languages": ["English"],
+    "regions": ["Bengaluru"]
+  },
+  "products": [
+    { "name": "Product or service name", "category": "category", "url": "https://example.com/product", "notes": "" }
+  ],
+  "audiences": [
+    { "name": "Audience name", "description": "Who they are and what they want" }
+  ],
+  "competitors": [
+    { "name": "Competitor name", "website": "https://competitor.example", "social": { "instagram": "https://www.instagram.com/competitor" }, "notes": "" }
+  ],
+  "channels": ["instagram", "facebook", "google-business-profile", "meta-ads"],
+  "voice": {
+    "words": ["warm", "expert", "specific"],
+    "never": ["mega sale"],
+    "terms": []
+  },
+  "approvals": { "budget": true, "edge": true, "promise": true, "competitor": true, "negativeReview": true },
+  "budget": {
+    "currency": "INR",
+    "holdPct": 90,
+    "maxIncreasePerDay": null,
+    "meta": { "monthlyCap": null },
+    "google": { "monthlyCap": null }
+  },
+  "accounts": {
+    "meta": { "adAccountId": "" },
+    "gbp": { "accountId": "", "locationId": "" }
+  },
+  "sources": [
+    { "url": "https://example.com", "fetchedAt": "2026-01-01", "usedFor": "description, products, voice" }
+  ],
+  "updatedAt": "2026-01-01"
+}

@@ -1,0 +1,38 @@
+{
+  "id": "retail-ecommerce",
+  "label": "Retail and e-commerce (D2C brands, fashion, electronics, marketplaces)",
+  "notes": "Delivery, returns, authenticity and stock claims are promises. MRP and discount claims must be accurate.",
+  "fail": [],
+  "promise": [
+    {
+      "pattern": "\\b(?:cash on delivery|cod available)\\b",
+      "label": "payment terms"
+    },
+    {
+      "pattern": "\\b(?:easy|no[\\s-]questions[\\s-]asked)\\s+returns?\\b|\\b\\d+[\\s-]day returns?\\b",
+      "label": "returns policy"
+    },
+    {
+      "pattern": "\\b(?:100%\\s*)?(?:original|authentic|genuine)\\s+(?:products?|brands?)\\b",
+      "label": "authenticity claim"
+    },
+    {
+      "pattern": "\\b(?:next|same)[\\s-]day delivery\\b",
+      "label": "delivery timeline"
+    }
+  ],
+  "terms": [
+    "MRP",
+    "SKU"
+  ],
+  "productWords": [
+    "size",
+    "colour",
+    "color",
+    "order",
+    "delivery",
+    "stock",
+    "cart",
+    "checkout"
+  ]
+}

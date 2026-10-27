@@ -17,6 +17,7 @@ body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); -w
 header { border-bottom: 1px solid var(--line); }
 .bar { max-width: 760px; margin: 0 auto; padding: 0 16px; min-height: 56px; display: flex; align-items: center; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink-strong); margin-right: auto; }
+.client { font-size: 14px; color: var(--ink-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40vw; }
 .brand svg { width: 18px; height: 18px; color: var(--accent); }
 main { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
 h1 { font-size: 26px; font-weight: 400; letter-spacing: -0.6px; margin: 0; color: var(--ink-strong); }

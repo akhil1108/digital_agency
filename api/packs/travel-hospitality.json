@@ -1,0 +1,33 @@
+{
+  "id": "travel-hospitality",
+  "label": "Travel and hospitality (hotels, resorts, tours, event venues)",
+  "notes": "Availability, best-rate and inclusion claims are promises.",
+  "fail": [],
+  "promise": [
+    {
+      "pattern": "\\bbest (?:rates?|deals?)\\b",
+      "label": "price claim"
+    },
+    {
+      "pattern": "\\b(?:rooms?|seats?|tables?)\\s+(?:left|available)\\b",
+      "label": "availability claim"
+    },
+    {
+      "pattern": "\\ball[\\s-]inclusive\\b",
+      "label": "inclusion claim"
+    }
+  ],
+  "terms": [
+    "MICE"
+  ],
+  "productWords": [
+    "room",
+    "stay",
+    "package",
+    "tour",
+    "trip",
+    "booking",
+    "venue",
+    "check-in"
+  ]
+}

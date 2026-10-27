@@ -1,5 +1,5 @@
-// Integrations API: one place for the board and the agents to read Meta Ads and Google Business Profile,
-// and to propose changes that run only after the owner approves them.
+// Integrations API: one place for the board and the agents to read each client's Meta Ads and Google Business
+// Profile, and to propose changes that run only after that client's owner approves them.
 
 import { timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -12,6 +12,7 @@ import { createMetaAdapter } from './adapters/meta.js';
 import { createGbpAdapter } from './adapters/gbp.js';
 import { deriveSignals } from './signals.js';
 import { createActions, ActionError, ACTION_TYPES } from './actions.js';
+import { rulesFor } from './voice.js';
 import { UpstreamError } from './http.js';
 
 const CACHE_MS = 5 * 60 * 1000;
@@ -23,17 +24,15 @@ const PAGE_HEADERS = {
 };
 const iso = d => d.toISOString().slice(0, 10);
 
-export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, logger = true, now = () => new Date() } = {}) {
-  const problems = checkConfig(cfg);
-  if (problems.length) throw new Error(problems.join(' '));
-  store ||= await openStore(cfg.dataDir);
-
+// Everything one client needs: its config, platform adapters, voice rules, cached board data and actions.
+function clientContext(c, { cfg, store, fetchImpl, now }) {
   const ctx = {
-    cfg, store,
-    meta: cfg.meta.enabled ? createMetaAdapter(cfg.meta, fetchImpl) : null,
-    gbp: cfg.gbp.enabled ? createGbpAdapter(cfg.gbp, fetchImpl) : null,
+    slug: c.slug, name: c.name, store,
+    cfg: { ...c, dryRun: cfg.dryRun },
+    meta: c.meta.enabled ? createMetaAdapter(c.meta, fetchImpl) : null,
+    gbp: c.gbp.enabled ? createGbpAdapter(c.gbp, fetchImpl) : null,
+    rules: rulesFor(c.rules),
   };
-
   // Board data in the same shape as board/data/live.js, cached so the board and agents don't hammer
   // platform rate limits. A failing platform is reported in place instead of failing the whole response.
   let cached = null;
@@ -57,26 +56,43 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
         return { reviews, metrics };
       }),
     ]);
-    const data = { fetchedAt: today.toISOString(), source: 'Integrations API', meta, gbp };
+    const data = { client: c.slug, name: c.name, fetchedAt: today.toISOString(), source: 'Integrations API', meta, gbp };
     cached = { at: Date.now(), data };
     return data;
   };
-  const actions = createActions(ctx);
+  ctx.actions = createActions(ctx);
+  return ctx;
+}
+
+export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, logger = true, now = () => new Date() } = {}) {
+  const problems = checkConfig(cfg);
+  if (problems.length) throw new Error(problems.join(' '));
+  store ||= await openStore(cfg.dataDir);
+  const clients = Object.fromEntries(Object.values(cfg.clients).map(c => [c.slug, clientContext(c, { cfg, store, fetchImpl, now })]));
 
   const app = Fastify({ logger: logger && { redact: ['req.headers.authorization'] }, bodyLimit: 64 * 1024 });
   await app.register(cors, { origin: cfg.corsOrigins.length ? cfg.corsOrigins : false, allowedHeaders: ['Authorization', 'Content-Type'], methods: ['GET', 'POST'] });
 
-  // Auth: Bearer <API_KEY> is the agent role (read + propose); Bearer <OWNER_KEY> is the owner (also approve/reject).
+  // Auth: Bearer <API_KEY> is the agency's agent role (read + propose, every client).
+  // Bearer <OWNER_KEY__SLUG> is that client's owner (read, propose, approve and reject, that client only).
   const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
   app.addHook('onRequest', async (req, reply) => {
     if (!req.url.startsWith('/v1/')) return;
     const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    if (token && same(token, cfg.ownerKey)) req.role = 'owner';
+    const owner = token && Object.values(cfg.clients).find(c => same(token, c.ownerKey));
+    if (owner) { req.role = 'owner'; req.client = owner.slug; }
     else if (token && same(token, cfg.apiKey)) req.role = 'agent';
     else return reply.code(401).send({ error: 'missing or invalid API key' });
   });
-  const ownerOnly = async (req, reply) => { if (req.role !== 'owner') return reply.code(403).send({ error: 'only the owner key can approve or reject' }); };
-  const need = platform => async (req, reply) => { if (!ctx[platform]) return reply.code(503).send({ error: `${platform} is not configured` }); };
+  const visible = req => Object.values(clients).filter(c => req.role === 'agent' || c.slug === req.client);
+  // Resolve :client; an owner can only reach their own. Unknown and forbidden look the same, so slugs don't leak.
+  const client = async (req, reply) => {
+    const c = clients[req.params.client];
+    if (!c || (req.role === 'owner' && req.client !== c.slug)) return reply.code(404).send({ error: 'no such client' });
+    req.ctx = c;
+  };
+  const ownerOnly = async (req, reply) => { if (req.role !== 'owner') return reply.code(403).send({ error: "only the client's owner key can approve or reject" }); };
+  const need = platform => async (req, reply) => { if (!req.ctx[platform]) return reply.code(503).send({ error: `${platform} is not configured for ${req.ctx.name}` }); };
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof ActionError) return reply.code(err.status).send({ error: err.message, ...err.extra });
@@ -89,54 +105,52 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   const pages = Object.fromEntries(await Promise.all(Object.entries(PAGE).map(async ([path, [file, type]]) =>
     [path, { type, body: await readFile(new URL(`../public/${file}`, import.meta.url)) }])));
   for (const [path, page] of Object.entries(pages)) app.get(path, async (req, reply) => reply.headers(PAGE_HEADERS).type(page.type).send(page.body));
-
   app.get('/favicon.ico', async (req, reply) => reply.code(204).send());
 
-  app.get('/health', async () => ({ ok: true, dryRun: cfg.dryRun, platforms: { meta: Boolean(ctx.meta), gbp: Boolean(ctx.gbp) } }));
+  // Public health check: no client names, just whether the service is up.
+  app.get('/health', async () => ({ ok: true, dryRun: cfg.dryRun, clients: Object.keys(clients).length }));
 
-  app.get('/v1/whoami', async req => ({ role: req.role }));
-  app.get('/v1/board-data', async req => ctx.boardData({ fresh: req.query.fresh === 'true' }));
-  app.get('/v1/signals', async req => {
-    const data = await ctx.boardData({ fresh: req.query.fresh === 'true' });
-    return { fetchedAt: data.fetchedAt, ...deriveSignals(data, { metaMonthlyCap: cfg.metaMonthlyCap, holdPct: cfg.holdPct, now: now() }) };
-  });
+  const summary = c => ({ slug: c.slug, name: c.name, platforms: { meta: Boolean(c.meta), gbp: Boolean(c.gbp) } });
+  app.get('/v1/whoami', async req => ({ role: req.role, client: req.client || null, clients: visible(req).map(summary) }));
+  app.get('/v1/clients', async req => ({ clients: visible(req).map(summary) }));
 
-  app.get('/v1/meta/summary', { preHandler: need('meta') }, async () => {
-    const d = await ctx.boardData();
-    if (d.meta?.error) throw new UpstreamError('meta', 502, d.meta.error);
-    return { account: d.meta.account, currency: d.meta.currency, monthToDate: d.meta.monthToDate };
+  const C = '/v1/clients/:client';
+  app.get(`${C}/board-data`, { preHandler: client }, async req => req.ctx.boardData({ fresh: req.query.fresh === 'true' }));
+  app.get(`${C}/signals`, { preHandler: client }, async req => {
+    const data = await req.ctx.boardData({ fresh: req.query.fresh === 'true' });
+    return { client: req.ctx.slug, fetchedAt: data.fetchedAt, ...deriveSignals(data, { metaMonthlyCap: req.ctx.cfg.metaMonthlyCap, holdPct: req.ctx.cfg.holdPct, now: now() }) };
   });
-  app.get('/v1/meta/ads/daily', { preHandler: need('meta') }, async () => {
-    const d = await ctx.boardData();
-    if (d.meta?.error) throw new UpstreamError('meta', 502, d.meta.error);
-    return d.meta.adsDaily;
-  });
-  app.get('/v1/gbp/reviews', { preHandler: need('gbp') }, async () => {
-    const d = await ctx.boardData();
-    if (d.gbp?.error) throw new UpstreamError('gbp', 502, d.gbp.error);
-    return { reviews: d.gbp.reviews };
-  });
-  app.get('/v1/gbp/metrics', { preHandler: need('gbp') }, async () => {
-    const d = await ctx.boardData();
-    if (d.gbp?.error) throw new UpstreamError('gbp', 502, d.gbp.error);
-    return { metrics: d.gbp.metrics };
-  });
+  const part = (platform, pick) => async req => {
+    const d = await req.ctx.boardData();
+    if (d[platform]?.error) throw new UpstreamError(platform, 502, d[platform].error);
+    return pick(d[platform]);
+  };
+  app.get(`${C}/meta/summary`, { preHandler: [client, need('meta')] }, part('meta', m => ({ account: m.account, currency: m.currency, monthToDate: m.monthToDate })));
+  app.get(`${C}/meta/ads/daily`, { preHandler: [client, need('meta')] }, part('meta', m => m.adsDaily));
+  app.get(`${C}/gbp/reviews`, { preHandler: [client, need('gbp')] }, part('gbp', g => ({ reviews: g.reviews })));
+  app.get(`${C}/gbp/metrics`, { preHandler: [client, need('gbp')] }, part('gbp', g => ({ metrics: g.metrics })));
 
-  app.get('/v1/actions/types', async () => Object.fromEntries(Object.entries(ACTION_TYPES).map(([k, v]) => [k, { platform: v.platform, available: Boolean(ctx[v.platform]) }])));
-  app.get('/v1/actions', async req => {
-    const rows = await store.list('actions');
+  app.get(`${C}/actions/types`, { preHandler: client }, async req => Object.fromEntries(Object.entries(ACTION_TYPES).map(([k, v]) => [k, { platform: v.platform, available: Boolean(req.ctx[v.platform]) }])));
+  app.get(`${C}/actions`, { preHandler: client }, async req => {
+    const rows = (await store.list('actions')).filter(a => a.client === req.ctx.slug);
     const status = req.query.status;
     return { actions: (status ? rows.filter(a => a.status === status) : rows).sort((a, b) => b.created_at.localeCompare(a.created_at)) };
   });
-  app.get('/v1/actions/:id', async (req, reply) => (await store.get('actions', req.params.id)) || reply.code(404).send({ error: 'no such action' }));
-  app.post('/v1/actions', {
+  // An action is only reachable through the client it belongs to.
+  const action = async (req, reply) => {
+    const a = await store.get('actions', req.params.id);
+    if (!a || a.client !== req.ctx.slug) return reply.code(404).send({ error: 'no such action' });
+  };
+  app.get(`${C}/actions/:id`, { preHandler: [client, action] }, async req => store.get('actions', req.params.id));
+  app.post(`${C}/actions`, {
+    preHandler: client,
     schema: { body: { type: 'object', required: ['type', 'reason'], additionalProperties: false, properties: {
       type: { type: 'string' }, target: { type: 'string' }, params: { type: 'object' }, reason: { type: 'string', maxLength: 1000 }, signal_id: { type: 'string', maxLength: 200 },
     } } },
-  }, async (req, reply) => reply.code(201).send(await actions.propose(req.body, req.role)));
+  }, async (req, reply) => reply.code(201).send(await req.ctx.actions.propose(req.body, req.role)));
   const noteBody = { schema: { body: { type: ['object', 'null'], additionalProperties: false, properties: { note: { type: 'string', maxLength: 1000 } } } } };
-  app.post('/v1/actions/:id/approve', { preHandler: ownerOnly, ...noteBody }, async req => actions.approve(req.params.id, req.body?.note));
-  app.post('/v1/actions/:id/reject', { preHandler: ownerOnly, ...noteBody }, async req => actions.reject(req.params.id, req.body?.note));
+  app.post(`${C}/actions/:id/approve`, { preHandler: [client, ownerOnly, action], ...noteBody }, async req => req.ctx.actions.approve(req.params.id, req.body?.note));
+  app.post(`${C}/actions/:id/reject`, { preHandler: [client, ownerOnly, action], ...noteBody }, async req => req.ctx.actions.reject(req.params.id, req.body?.note));
 
   return app;
 }
@@ -145,5 +159,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const cfg = loadConfig();
   const app = await buildApp({ cfg }).catch(e => { console.error(e.message); process.exit(1); });
   await app.listen({ port: cfg.port, host: cfg.host });
-  app.log.info(`dry run: ${cfg.dryRun}; meta: ${cfg.meta.enabled}; gbp: ${cfg.gbp.enabled}`);
+  const list = Object.values(cfg.clients).map(c => `${c.slug} (meta: ${c.meta.enabled}, gbp: ${c.gbp.enabled})`);
+  app.log.info(`dry run: ${cfg.dryRun}; clients: ${list.length ? list.join(', ') : 'none (run scripts/build-clients.mjs)'}`);
 }

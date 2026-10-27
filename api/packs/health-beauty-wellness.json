@@ -1,0 +1,68 @@
+{
+  "id": "health-beauty-wellness",
+  "label": "Health, beauty and wellness (skincare, cosmetics, salons, clinics, fitness, supplements)",
+  "notes": "Health and cosmetic claims need evidence; cure and treatment claims are not allowed in ads (ASCI code, Drugs and Magic Remedies Act). Before/after visuals must be real and unedited.",
+  "fail": [
+    {
+      "pattern": "\\b(?:cures?|heals?|eliminates?|reverses?)\\b[^.!?]{0,40}\\b(?:acne|eczema|psoriasis|diabetes|hair ?fall|baldness|pcos|pcod|thyroid|cancer|infections?|diseases?|arthritis|obesity|pain)\\b",
+      "reason": "Cure or treatment claim"
+    },
+    {
+      "pattern": "\\bno side[\\s-]?effects?\\b",
+      "reason": "Safety claim (\"no side effects\")"
+    },
+    {
+      "pattern": "\\b(?:permanent|guaranteed|instant)\\s+(?:results?|cure|weight loss|fairness|hair growth)\\b",
+      "reason": "Guaranteed-result claim"
+    },
+    {
+      "pattern": "\\b(?:fairness|skin whitening|whiter skin)\\b",
+      "reason": "Fairness claim"
+    }
+  ],
+  "promise": [
+    {
+      "pattern": "\\bclinically (?:proven|tested)\\b",
+      "label": "clinical claim"
+    },
+    {
+      "pattern": "\\bdermatologist[\\s-](?:tested|approved|recommended)\\b",
+      "label": "endorsement claim"
+    },
+    {
+      "pattern": "\\b100%\\s*(?:natural|organic|herbal|chemical[\\s-]free|safe)\\b",
+      "label": "purity claim"
+    },
+    {
+      "pattern": "\\bresults? in \\d+",
+      "label": "result timeline"
+    },
+    {
+      "pattern": "\\b(?:lose|loss of)\\s+\\d+\\s*(?:kgs?|kilos?|pounds|lbs)\\b",
+      "label": "weight-loss claim"
+    }
+  ],
+  "terms": [
+    "SPF",
+    "AHA",
+    "BHA",
+    "PHA",
+    "UVA",
+    "UVB",
+    "CDSCO",
+    "AYUSH",
+    "ASCI",
+    "HYDRAFACIAL"
+  ],
+  "productWords": [
+    "facial",
+    "peel",
+    "serum",
+    "cream",
+    "treatment",
+    "session",
+    "appointment",
+    "membership",
+    "supplement"
+  ]
+}

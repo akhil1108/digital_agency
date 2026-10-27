@@ -1,0 +1,57 @@
+{
+  "id": "finance-insurance",
+  "label": "Finance and insurance (lending, investments, insurance, fintech)",
+  "notes": "Return and safety claims are regulated (SEBI, RBI, IRDAI). Never promise returns; past performance needs the standard disclaimer.",
+  "fail": [
+    {
+      "pattern": "\\b(?:guaranteed|assured|fixed)\\s+(?:returns?|profits?|income|gains)\\b",
+      "reason": "Guaranteed-returns claim"
+    },
+    {
+      "pattern": "\\brisk[\\s-]free\\b",
+      "reason": "Risk-free claim"
+    },
+    {
+      "pattern": "\\bdouble your (?:money|investment)\\b",
+      "reason": "Return promise"
+    },
+    {
+      "pattern": "\\b(?:instant|guaranteed)\\s+(?:loan|approval|claim settlement)\\b",
+      "reason": "Approval promise"
+    }
+  ],
+  "promise": [
+    {
+      "pattern": "\\d+(?:\\.\\d+)?\\s?%\\s*(?:returns?|interest|p\\.?\\s?a\\.?|cagr|yield)\\b",
+      "label": "returns or rate"
+    },
+    {
+      "pattern": "\\btax[\\s-](?:free|saving|benefits?)\\b",
+      "label": "tax claim"
+    },
+    {
+      "pattern": "\\b(?:zero|no)\\s+(?:processing fee|charges|hidden charges)\\b",
+      "label": "fee claim"
+    }
+  ],
+  "terms": [
+    "SEBI",
+    "IRDAI",
+    "NBFC",
+    "CIBIL",
+    "ELSS",
+    "NIFTY",
+    "SENSEX"
+  ],
+  "productWords": [
+    "loan",
+    "policy",
+    "plan",
+    "account",
+    "card",
+    "fund",
+    "sip",
+    "premium",
+    "emi"
+  ]
+}

@@ -1,44 +1,59 @@
-// All configuration comes from the environment (see .env.example). Nothing here is a secret default.
+// Configuration: agency-wide settings and secrets from the environment (see .env.example), and the clients from
+// clients.json, which scripts/build-clients.mjs generates from clients/*/profile.json (account ids, budget caps,
+// voice rules; no secrets). Each client's owner key and any per-client platform tokens come from the environment:
+//   OWNER_KEY__<SLUG>, META_ACCESS_TOKEN__<SLUG>, GOOGLE_REFRESH_TOKEN__<SLUG>
+// where <SLUG> is the client's slug in capitals with dashes as underscores (acme-foods -> ACME_FOODS).
 
-export function loadConfig(env = process.env) {
+import { readFileSync, existsSync } from 'node:fs';
+
+export const envSlug = slug => slug.toUpperCase().replace(/-/g, '_');
+
+export function loadConfig(env = process.env, { clients } = {}) {
   const list = v => (v || '').split(',').map(s => s.trim()).filter(Boolean);
+  const file = env.CLIENTS_FILE || './clients.json';
+  const source = clients ?? (env.CLIENTS_JSON ? JSON.parse(env.CLIENTS_JSON) : existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {});
+
   const cfg = {
     port: +env.PORT || 8080,
     host: env.HOST || '0.0.0.0',
-    // Two keys: the agent key reads and proposes; only the owner key approves and executes.
+    // The agency's agent key: reads and proposes for every client. Owner keys are per client.
     apiKey: env.API_KEY || '',
-    ownerKey: env.OWNER_KEY || '',
     // Approved actions are recorded but not sent until this is explicitly "false".
     dryRun: env.DRY_RUN !== 'false',
     dataDir: env.DATA_DIR || './data',
     corsOrigins: list(env.CORS_ORIGINS),
-    meta: {
-      accessToken: env.META_ACCESS_TOKEN || '',
-      adAccountId: (env.META_AD_ACCOUNT_ID || '').replace(/^act_/, ''),
-      apiVersion: env.META_API_VERSION || 'v23.0',
-    },
-    gbp: {
-      clientId: env.GOOGLE_CLIENT_ID || '',
-      clientSecret: env.GOOGLE_CLIENT_SECRET || '',
-      refreshToken: env.GOOGLE_REFRESH_TOKEN || '',
-      accountId: (env.GBP_ACCOUNT_ID || '').replace(/^accounts\//, ''),
-      locationId: (env.GBP_LOCATION_ID || '').replace(/^locations\//, ''),
-    },
-    // The owner's "never say" list from owner/brand-voice.md, checked on every text action.
-    bannedWords: list(env.BANNED_WORDS),
-    // Budget gate for Meta changes, in the ad account's currency (major units).
-    metaMonthlyCap: +env.META_MONTHLY_CAP || 0,
-    holdPct: +env.HOLD_PCT || 90,
+    metaApiVersion: env.META_API_VERSION || 'v23.0',
+    clients: {},
   };
-  cfg.meta.enabled = Boolean(cfg.meta.accessToken && cfg.meta.adAccountId);
-  cfg.gbp.enabled = Boolean(cfg.gbp.clientId && cfg.gbp.clientSecret && cfg.gbp.refreshToken && cfg.gbp.accountId && cfg.gbp.locationId);
+
+  for (const [slug, c] of Object.entries(source)) {
+    const k = envSlug(slug);
+    const meta = { accessToken: env[`META_ACCESS_TOKEN__${k}`] || env.META_ACCESS_TOKEN || '', adAccountId: String(c.meta?.adAccountId || '').replace(/^act_/, ''), apiVersion: cfg.metaApiVersion };
+    const gbp = {
+      clientId: env.GOOGLE_CLIENT_ID || '', clientSecret: env.GOOGLE_CLIENT_SECRET || '',
+      refreshToken: env[`GOOGLE_REFRESH_TOKEN__${k}`] || env.GOOGLE_REFRESH_TOKEN || '',
+      accountId: String(c.gbp?.accountId || '').replace(/^accounts\//, ''), locationId: String(c.gbp?.locationId || '').replace(/^locations\//, ''),
+    };
+    meta.enabled = Boolean(meta.accessToken && meta.adAccountId);
+    gbp.enabled = Boolean(gbp.clientId && gbp.clientSecret && gbp.refreshToken && gbp.accountId && gbp.locationId);
+    cfg.clients[slug] = {
+      slug, name: c.name || slug, ownerKey: env[`OWNER_KEY__${k}`] || '',
+      rules: c.rules || {}, currency: c.currency || 'INR', metaMonthlyCap: +c.metaMonthlyCap || 0, holdPct: +c.holdPct || 90,
+      meta, gbp,
+    };
+  }
   return cfg;
 }
 
 export function checkConfig(cfg) {
   const problems = [];
   if (cfg.apiKey.length < 24) problems.push('API_KEY must be set to a random string of at least 24 characters.');
-  if (cfg.ownerKey.length < 24) problems.push('OWNER_KEY must be set to a random string of at least 24 characters.');
-  if (cfg.apiKey && cfg.apiKey === cfg.ownerKey) problems.push('API_KEY and OWNER_KEY must differ.');
+  const seen = new Map([[cfg.apiKey, 'API_KEY']]);
+  for (const c of Object.values(cfg.clients)) {
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.slug)) problems.push(`client "${c.slug}": invalid slug.`);
+    if (c.ownerKey.length < 24) problems.push(`OWNER_KEY__${envSlug(c.slug)} must be set to a random string of at least 24 characters (owner of ${c.name}).`);
+    else if (seen.has(c.ownerKey)) problems.push(`OWNER_KEY__${envSlug(c.slug)} must differ from ${seen.get(c.ownerKey)}.`);
+    else seen.set(c.ownerKey, `OWNER_KEY__${envSlug(c.slug)}`);
+  }
   return problems;
 }

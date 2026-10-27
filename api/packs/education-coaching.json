@@ -1,0 +1,51 @@
+{
+  "id": "education-coaching",
+  "label": "Education and coaching (schools, test prep, courses, edtech)",
+  "notes": "Placement, rank and selection claims must be verifiable (ASCI guidelines for education).",
+  "fail": [
+    {
+      "pattern": "\\bguaranteed\\s+(?:jobs?|placements?|selection|admission|ranks?|pass)\\b",
+      "reason": "Guaranteed-outcome claim"
+    },
+    {
+      "pattern": "\\b100%\\s*(?:placements?|selection|pass(?:ing)? rate|results)\\b",
+      "reason": "100% outcome claim"
+    }
+  ],
+  "promise": [
+    {
+      "pattern": "\\b(?:air|all india rank|rank)\\s*\\d+",
+      "label": "rank claim"
+    },
+    {
+      "pattern": "\\d+\\s?%\\s*(?:placements?|selection|pass(?:ing)? rate)\\b",
+      "label": "outcome rate"
+    },
+    {
+      "pattern": "\\b(?:salary|package) (?:of|up to)\\b",
+      "label": "salary claim"
+    }
+  ],
+  "terms": [
+    "NEET",
+    "UPSC",
+    "GMAT",
+    "IELTS",
+    "TOEFL",
+    "CBSE",
+    "ICSE",
+    "CLAT",
+    "GATE"
+  ],
+  "productWords": [
+    "course",
+    "batch",
+    "class",
+    "demo class",
+    "admission",
+    "coaching",
+    "program",
+    "programme",
+    "workshop"
+  ]
+}

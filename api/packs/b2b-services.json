@@ -1,0 +1,38 @@
+{
+  "id": "b2b-services",
+  "label": "B2B and professional services (agencies, SaaS, consultancies, manufacturing)",
+  "notes": "Result, ranking and ROI claims must be backed by a named, permitted case study.",
+  "fail": [
+    {
+      "pattern": "\\bguaranteed\\s+(?:results?|rankings?|leads?|roi|sales|growth)\\b",
+      "reason": "Guaranteed-result claim"
+    }
+  ],
+  "promise": [
+    {
+      "pattern": "\\b\\d+(?:\\.\\d+)?\\s?x\\s+(?:roi|growth|leads|revenue|sales)\\b",
+      "label": "results claim"
+    },
+    {
+      "pattern": "\\b\\d+\\s?%\\s*(?:more|increase|growth|higher|lower|reduction)\\b",
+      "label": "results claim"
+    },
+    {
+      "pattern": "\\b(?:roi|growth|leads|revenue|sales|traffic)\\s+(?:by\\s+)?\\d+(?:\\.\\d+)?\\s?x\\b",
+      "label": "results claim"
+    }
+  ],
+  "terms": [
+    "SAAS",
+    "B2B"
+  ],
+  "productWords": [
+    "demo",
+    "proposal",
+    "audit",
+    "consultation",
+    "quote",
+    "pilot",
+    "trial"
+  ]
+}
