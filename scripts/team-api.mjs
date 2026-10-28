@@ -10,20 +10,29 @@
 //   node scripts/team-api.mjs [--client <slug>] action <id>
 //   node scripts/team-api.mjs [--client <slug>] propose '<json>'    # or: propose - < proposal.json
 //
+// Onboarding (agency only):
+//   node scripts/team-api.mjs invite ["<label>"] [--days 14]         # a link for the business to fill the form
+//   node scripts/team-api.mjs onboarding                             # every invite and its status
+//   node scripts/team-api.mjs submission <id>                        # the answers and the profile they make
+//   node scripts/team-api.mjs import <id> [--force]                  # write clients/<slug>/profile.json from it
+//
 // --client can be left out when there is exactly one client. API_URL and API_KEY (the agent key) come from the
 // environment or the repo's .env; `check` reads clients/<slug>/profile.json instead. Prints JSON.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, loadClients, rulesConfig } from './clients.mjs';
 
-const USAGE = 'usage: team-api.mjs [--client <slug>] check <text> | clients | signals | board-data | actions [status] | action <id> | propose <json|->';
+const USAGE = 'usage: team-api.mjs [--client <slug>] check <text> | clients | signals | board-data | actions [status] | action <id> | propose <json|->'
+  + ' | invite [label] [--days N] | onboarding | submission <id> | import <id> [--force]';
 
 loadDotEnv();
 const args = process.argv.slice(2);
 let slug = null;
 const ci = args.indexOf('--client');
 if (ci >= 0) { slug = args[ci + 1]; args.splice(ci, 2); if (!slug) fail(USAGE); }
+const flag = name => { const i = args.indexOf(name); if (i < 0) return null; const v = args[i + 1]; args.splice(i, name === '--force' ? 1 : 2); return v ?? true; };
+const force = flag('--force') !== null, days = flag('--days');
 const [cmd, ...rest] = args;
 const arg = rest.join(' ');
 if (!cmd) fail(USAGE);
@@ -45,6 +54,35 @@ if (!API_URL || !API_KEY) fail('Set API_URL and API_KEY (the agent key) in the e
 const who = await call('GET', '/v1/whoami', undefined, true);
 if (who.role !== 'agent') fail("API_KEY must be the agency's agent key. Never use an owner key here.");
 if (cmd === 'clients') { console.log(JSON.stringify(who.clients, null, 2)); process.exit(0); }
+
+// Onboarding: not tied to an existing client.
+if (cmd === 'invite') {
+  const r = await call('POST', '/v1/onboarding/invites', { ...(arg ? { label: arg } : {}), ...(days ? { days: +days } : {}) });
+  console.log(JSON.stringify(r, null, 2));
+  console.error(`\nSend this link to the business (it works until ${r.expires_at.slice(0, 10)}; anyone with it can fill the form):\n${r.url}`);
+  process.exit(0);
+}
+if (cmd === 'onboarding') { console.log(JSON.stringify((await call('GET', '/v1/onboarding')).onboarding, null, 2)); process.exit(0); }
+if (cmd === 'submission') { if (!arg) fail(USAGE); console.log(JSON.stringify(await call('GET', `/v1/onboarding/${encodeURIComponent(arg)}`), null, 2)); process.exit(0); }
+if (cmd === 'import') {
+  if (!arg) fail(USAGE);
+  const r = await call('GET', `/v1/onboarding/${encodeURIComponent(arg)}`);
+  if (r.status !== 'submitted' && !(r.status === 'imported' && force)) fail(`${arg} is ${r.status}; only a submitted form can be imported.`);
+  const p = r.profile, dir = join(ROOT, 'clients', p.slug), file = join(dir, 'profile.json');
+  if (existsSync(file) && !force) fail(`clients/${p.slug}/profile.json already exists. Pass --force to replace it (the old one is lost), or rename the slug.`);
+  p.sources = [{ url: 'onboarding form', fetchedAt: r.submitted_at.slice(0, 10), usedFor: `everything here (${r.id})` }, ...(p.sources || [])];
+  mkdirSync(join(dir, 'research'), { recursive: true });
+  writeFileSync(file, JSON.stringify(p, null, 2) + '\n');
+  writeFileSync(join(dir, 'research', 'onboarding-form.json'), JSON.stringify({ id: r.id, submitted_at: r.submitted_at, answers: r.answers }, null, 2) + '\n');
+  const { errors } = loadClients();
+  const mine = errors.filter(e => e.startsWith(`${p.slug}:`));
+  if (mine.length) fail(`Wrote ${file}, but it has problems:\n${mine.join('\n')}`);
+  if (r.status === 'submitted') await call('POST', `/v1/onboarding/${encodeURIComponent(r.id)}/imported`);
+  console.log(`Wrote clients/${p.slug}/profile.json and research/onboarding-form.json from ${r.id}.`);
+  console.log(`Next: /onboard --client ${p.slug} to research the website, products and competitors and write the Brand OS,`);
+  console.log('then node scripts/build-clients.mjs.');
+  process.exit(0);
+}
 
 const client = pick(who.clients, []).slug;
 const base = `/v1/clients/${encodeURIComponent(client)}`;

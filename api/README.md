@@ -19,6 +19,30 @@ enforced in code.
   (`public/team-rules.js`), plus the client's industry packs (`packs/`), competitor names and never-list. Off-voice
   text is refused when proposed; anything that reads like a promise is flagged for the owner.
 
+## Onboarding form
+
+New businesses onboard themselves from a link: no account, nothing to install.
+
+```bash
+node scripts/team-api.mjs invite "Chai & Co"     # prints a link like https://<your-api>/onboard#<token>, valid 14 days
+node scripts/team-api.mjs onboarding             # every invite: open, submitted, imported, revoked
+node scripts/team-api.mjs import <id>            # writes clients/<slug>/profile.json from the answers
+```
+
+The business fills in the form at that link from any phone or laptop: the business, industry, products with
+links, competitors with links, customers, channels, voice, promises, budget and contact. Answers save as they
+type, so they can come back later with the same link. Sending checks every answer, including the full profile
+validation, and points at anything that needs a fix. They can change and resend until you import it; after that
+the form is read-only. Then run `/onboard --client <slug>` in Claude Code to research the website, products and
+competitors and write the Brand OS.
+
+The token in the link is the only credential. It's in the `#fragment`, so it never reaches logs; the server
+stores only its hash. Only the agent key creates, lists or imports invites (owner keys can't), and an invite
+can be revoked: `POST /v1/onboarding/:id/revoke`. Set `PUBLIC_URL` so links use your public address.
+
+**Customise the form** (questions, wording, branding) in `forms/onboarding.json`, or point `ONBOARDING_FORM`
+at your own file: see [`forms/README.md`](forms/README.md).
+
 ## Approve from your phone
 
 Each business owner opens `https://<your-api>/approve` and pastes their **owner key** once (tick "Remember on this device" on your own
@@ -87,6 +111,11 @@ All `/v1` routes take `Authorization: Bearer <key>`. `C` is `/v1/clients/:client
 |---|---|---|---|
 | GET | `/health` | anyone | Up, dry-run state, number of clients (no names) |
 | GET | `/approve` | anyone (signs in with an owner key) | The owner approvals page |
+| GET | `/onboard` | anyone (with an invite link) | The onboarding form |
+| GET, POST | `/onboard/api` | invite token | The form and saved answers; save a draft, or `{ "submit": true }` to send |
+| POST | `/v1/onboarding/invites` | agent | New invite link (`{ "label", "days" }`, 1–60 days) |
+| GET | `/v1/onboarding`, `/v1/onboarding/:id` | agent | Invites and their status; one with its answers and profile |
+| POST | `/v1/onboarding/:id/imported`, `/revoke` | agent | Mark imported (read-only from then on); revoke the link |
 | GET | `/v1/whoami` | agent, owner | The key's role, and the clients it can see |
 | GET | `/v1/clients` | agent, owner | Clients and which platforms each has (an owner sees only theirs) |
 | GET | `C/board-data` | agent, owner | Everything the board reads for that client (`?fresh=true` skips the 5-minute cache) |

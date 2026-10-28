@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Onboarding</title>
+<link rel="stylesheet" href="/onboard.css">
+<script src="/onboard.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5L13.5 2z"/></svg><span id="brandName">Onboarding</span></div>
+    <span class="saved" id="saved" aria-live="polite"></span>
+  </div>
+</header>
+<main>
+  <p class="notice" id="notice" role="alert" hidden></p>
+  <div id="app" hidden>
+    <h1 id="title"></h1>
+    <p class="sub" id="intro"></p>
+    <div class="banner" id="banner" hidden></div>
+    <nav class="steps" id="steps" aria-label="Sections"></nav>
+    <form id="form" novalidate></form>
+    <div class="summary" id="summary" role="alert" hidden></div>
+  </div>
+  <section id="done" hidden>
+    <h1>Sent</h1>
+    <p class="sub" id="doneText"></p>
+    <button class="btn" type="button" id="edit">Review my answers</button>
+  </section>
+</main>
+<footer class="actions" id="actions" hidden>
+  <div class="wrap">
+    <button class="btn" type="button" id="save">Save</button>
+    <button class="btn primary" type="button" id="submit">Send to the team</button>
+  </div>
+</footer>
+</body>
+</html>

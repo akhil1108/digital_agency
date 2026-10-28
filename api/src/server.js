@@ -1,7 +1,7 @@
 // Integrations API: one place for the board and the agents to read each client's Meta Ads and Google Business
 // Profile, and to propose changes that run only after that client's owner approves them.
 
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import Fastify from 'fastify';
@@ -12,17 +12,22 @@ import { createMetaAdapter } from './adapters/meta.js';
 import { createGbpAdapter } from './adapters/gbp.js';
 import { deriveSignals } from './signals.js';
 import { createActions, ActionError, ACTION_TYPES } from './actions.js';
-import { rulesFor } from './voice.js';
+import { rulesFor, PACKS } from './voice.js';
+import { loadForm, submissionToProfile, DEFAULT_FORM } from './form.js';
 import { UpstreamError } from './http.js';
 
 const CACHE_MS = 5 * 60 * 1000;
-// The owner approvals page: three static files, served with a policy that allows nothing but this origin.
-const PAGE = { '/approve': ['approve.html', 'text/html; charset=utf-8'], '/approve.js': ['approve.js', 'text/javascript; charset=utf-8'], '/approve.css': ['approve.css', 'text/css; charset=utf-8'] };
+// The owner approvals page and the onboarding form: static files, served with a policy that allows nothing but this origin.
+const PAGE = Object.fromEntries(['approve', 'onboard'].flatMap(n => [
+  [`/${n}`, [`${n}.html`, 'text/html; charset=utf-8']], [`/${n}.js`, [`${n}.js`, 'text/javascript; charset=utf-8']], [`/${n}.css`, [`${n}.css`, 'text/css; charset=utf-8']],
+]));
 const PAGE_HEADERS = {
   'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store',
 };
 const iso = d => d.toISOString().slice(0, 10);
+const sha256 = s => createHash('sha256').update(s).digest('hex');
+const DAY = 24 * 3600 * 1000;
 
 // Everything one client needs: its config, platform adapters, voice rules, cached board data and actions.
 function clientContext(c, { cfg, store, fetchImpl, now }) {
@@ -69,6 +74,7 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   if (problems.length) throw new Error(problems.join(' '));
   store ||= await openStore(cfg.dataDir);
   const clients = Object.fromEntries(Object.values(cfg.clients).map(c => [c.slug, clientContext(c, { cfg, store, fetchImpl, now })]));
+  const form = loadForm({ file: cfg.onboardingForm || DEFAULT_FORM, packs: PACKS });
 
   const app = Fastify({ logger: logger && { redact: ['req.headers.authorization'] }, bodyLimit: 64 * 1024 });
   await app.register(cors, { origin: cfg.corsOrigins.length ? cfg.corsOrigins : false, allowedHeaders: ['Authorization', 'Content-Type'], methods: ['GET', 'POST'] });
@@ -151,6 +157,70 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   const noteBody = { schema: { body: { type: ['object', 'null'], additionalProperties: false, properties: { note: { type: 'string', maxLength: 1000 } } } } };
   app.post(`${C}/actions/:id/approve`, { preHandler: [client, ownerOnly, action], ...noteBody }, async req => req.ctx.actions.approve(req.params.id, req.body?.note));
   app.post(`${C}/actions/:id/reject`, { preHandler: [client, ownerOnly, action], ...noteBody }, async req => req.ctx.actions.reject(req.params.id, req.body?.note));
+
+  // ---------- Onboarding ----------
+  // The agency (agent key) creates an invite link; the business fills the form at /onboard with that link
+  // alone. The token is in the link's #fragment, so it never reaches server logs; only its hash is stored.
+  const agentOnly = async (req, reply) => { if (req.role !== 'agent') return reply.code(403).send({ error: "only the agency's agent key manages onboarding" }); };
+  const listed = ({ token_hash, answers, profile, ...r }) => ({ ...r, name: profile?.name || answers?.name || null });
+  const full = ({ token_hash, ...r }) => r;
+  const event = (r, ev, extra = {}) => ({ ...extra, history: [...r.history, { event: ev, at: now().toISOString() }] });
+
+  app.post('/v1/onboarding/invites', {
+    preHandler: agentOnly,
+    schema: { body: { type: ['object', 'null'], additionalProperties: false, properties: { label: { type: 'string', maxLength: 200 }, days: { type: 'integer', minimum: 1, maximum: 60 } } } },
+  }, async (req, reply) => {
+    const token = randomBytes(32).toString('base64url'), at = now();
+    const rec = await store.insert('onboarding', {
+      id: `onb_${randomUUID()}`, token_hash: sha256(token), label: req.body?.label || '', status: 'open',
+      created_at: at.toISOString(), expires_at: new Date(at.getTime() + (req.body?.days || 14) * DAY).toISOString(),
+      answers: null, profile: null, saved_at: null, submitted_at: null, history: [{ event: 'invited', at: at.toISOString() }],
+    });
+    const base = cfg.publicUrl || `${req.protocol}://${req.headers.host}`;
+    return reply.code(201).send({ ...listed(rec), url: `${base}/onboard#${token}` });
+  });
+  app.get('/v1/onboarding', { preHandler: agentOnly }, async () => ({
+    onboarding: (await store.list('onboarding')).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(listed),
+  }));
+  const onboarding = async (req, reply) => {
+    req.onb = await store.get('onboarding', req.params.id);
+    if (!req.onb) return reply.code(404).send({ error: 'no such onboarding' });
+  };
+  app.get('/v1/onboarding/:id', { preHandler: [agentOnly, onboarding] }, async req => full(req.onb));
+  // team-api.mjs import marks it once the profile is written; the form is read-only after that.
+  app.post('/v1/onboarding/:id/imported', { preHandler: [agentOnly, onboarding] }, async (req, reply) => {
+    if (req.onb.status !== 'submitted') return reply.code(409).send({ error: `it is ${req.onb.status}, not submitted` });
+    return full(await store.update('onboarding', req.onb.id, event(req.onb, 'imported', { status: 'imported' })));
+  });
+  app.post('/v1/onboarding/:id/revoke', { preHandler: [agentOnly, onboarding] }, async req =>
+    full(await store.update('onboarding', req.onb.id, event(req.onb, 'revoked', { status: 'revoked' }))));
+
+  // The business's side: the invite token is its only credential.
+  const invite = async (req, reply) => {
+    const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+    const h = token && sha256(token);
+    const rec = h && (await store.list('onboarding')).find(r => r.token_hash.length === h.length && timingSafeEqual(Buffer.from(r.token_hash), Buffer.from(h)));
+    if (!rec || rec.status === 'revoked') return reply.code(401).send({ error: 'This link is not valid. Ask the team for a new one.' });
+    if (rec.status !== 'imported' && new Date(rec.expires_at) <= now()) return reply.code(410).send({ error: 'This link has expired. Ask the team for a new one.' });
+    req.onb = rec;
+  };
+  const formState = r => ({ form, answers: r.answers || {}, status: r.status, saved_at: r.saved_at, submitted_at: r.submitted_at, expires_at: r.expires_at });
+  app.get('/onboard/api', { preHandler: invite }, async req => formState(req.onb));
+  app.post('/onboard/api', {
+    preHandler: invite, bodyLimit: 256 * 1024,
+    schema: { body: { type: 'object', required: ['answers'], additionalProperties: false, properties: { answers: { type: 'object' }, submit: { type: 'boolean' } } } },
+  }, async (req, reply) => {
+    if (req.onb.status === 'imported') return reply.code(409).send({ error: 'The team has already imported your answers. Contact them to change anything.' });
+    const answers = req.body.answers, at = now().toISOString();
+    if (JSON.stringify(answers).length > 200 * 1024) return reply.code(413).send({ error: 'That is more than the form can hold. Shorten the longest answers.' });
+    if (!req.body.submit) return formState(await store.update('onboarding', req.onb.id, { answers, saved_at: at }));
+    const { errors, profile } = submissionToProfile(form, answers, { packIds: Object.keys(PACKS), now: now() });
+    if (Object.keys(errors).length) {
+      await store.update('onboarding', req.onb.id, { answers, saved_at: at });
+      return reply.code(422).send({ error: 'Some answers need a fix before sending.', errors });
+    }
+    return formState(await store.update('onboarding', req.onb.id, event(req.onb, 'submitted', { answers, profile, status: 'submitted', saved_at: at, submitted_at: at })));
+  });
 
   return app;
 }
