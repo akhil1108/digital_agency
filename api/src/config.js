@@ -23,6 +23,10 @@ export function loadConfig(env = process.env, { clients } = {}) {
     dataDir: env.DATA_DIR || './data',
     corsOrigins: list(env.CORS_ORIGINS),
     metaApiVersion: env.META_API_VERSION || 'v23.0',
+    // The public address of this API, for onboarding links (https://api.example.com). Defaults to the request's host.
+    publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
+    // Your own onboarding form definition; the default is forms/onboarding.json (see forms/README.md).
+    onboardingForm: env.ONBOARDING_FORM || '',
     clients: {},
   };
 

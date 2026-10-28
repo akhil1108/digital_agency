@@ -73,7 +73,9 @@ round of signals. That return edge is what makes the system a loop.
 
 ## Commands
 
-- `/onboard`: set up a new client (interview, research of the website, products and competitors, the whole Brand OS)
+- `/onboard`: set up a new client (interview, research of the website, products and competitors, the whole Brand OS).
+  Businesses can also fill in the onboarding form themselves: `node scripts/team-api.mjs invite "<name>"`, then
+  `node scripts/team-api.mjs import <id>` and `/onboard --client <slug>`. The form is defined in `api/forms/onboarding.json`.
 - `/competitor-scan --client <slug>`: re-read the client's competitors and report what changed
 - `/run-signals --client <slug>`: run the loop on the client's real data from the integrations API
 - Interrupts, each with `--client <slug>`: `/search-demand-spikes`, `/competitor-drops-a-promo`, `/one-star-review-lands`,

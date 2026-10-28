@@ -1,12 +1,20 @@
 ---
 description: Set up a new client business - guided interview, research of the website, products and competitors, then the whole Brand OS
-argument-hint: "[business name or website, optional]"
+argument-hint: "[--client <slug> after a form import | business name or website, optional]"
 ---
 
 Onboard a new client business. Starting point (optional): $ARGUMENTS
 
 You are setting up a complete social media and ads team for **one business**. Everything the departments do
 later is derived from what you collect and research here, so be thorough and never invent facts.
+
+## 0. Did they fill in the onboarding form?
+If `--client <slug>` is given and `clients/<slug>/profile.json` exists (imported with `team-api.mjs import`), start
+from it and `clients/<slug>/research/onboarding-form.json`: skip every question they already answered, ask only
+for what's missing or unclear, then go on to research. Their answers count as "from the owner".
+If the owner would rather fill in a form than be interviewed, create a link with
+`node scripts/team-api.mjs invite "<business name>"` (needs `API_URL` and the agent `API_KEY`), give them the link,
+and stop until they've sent it.
 
 ## 1. Interview the owner
 Ask in a few short rounds (use AskUserQuestion where the options are clear; free text otherwise). Don't ask

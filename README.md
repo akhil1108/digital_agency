@@ -8,13 +8,19 @@ Built for India by default (₹, IST, Indian channels such as WhatsApp, ShareCha
 
 ## Onboard a business
 
-Everything the team does for a business is derived from one onboarding. In Claude Code:
+Everything the team does for a business is derived from one onboarding. Two ways in:
 
-```
-/onboard
+**The onboarding form** (the business fills it in). With the integrations API deployed:
+
+```bash
+node scripts/team-api.mjs invite "Business name"   # a link to send them
+node scripts/team-api.mjs import <id>              # once they've sent it: writes clients/<slug>/profile.json
 ```
 
-It interviews you about the business: what it does and which industry it is in, the products or services
+Then `/onboard --client <slug>` in Claude Code does the research and writes the Brand OS. The form's questions,
+wording and branding live in one file your team can change: [`api/forms/`](api/forms/README.md).
+
+**Or the interview** in Claude Code: `/onboard`. It interviews you about the business: what it does and which industry it is in, the products or services
 with their links, the website, 3–5 competitors with their links, audiences, channels, voice, what counts as
 a promise, and the budget. Then it reads the website, the product pages and the competitors' sites and public
 social, saves what it read with sources in `clients/<slug>/research/`, and writes:

@@ -360,7 +360,7 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
     <h2>One loop that runs the complete social media and ads of any business</h2>
     <p class="sub">Each client is onboarded once; everything after that is derived from its profile. Signals in, orchestrator in the middle, eight departments doing the work, results feeding back in.</p>
     <ol class="loop">
-      <li><b>Onboard the business</b><code>/onboard</code> interviews the owner (business, industry, products and links, website, competitors, audiences, channels, voice, budget), reads the website, product pages and competitors, and writes the client's profile and Brand OS.</li>
+      <li><b>Onboard the business</b>The business fills in the onboarding form from a link (its questions live in <code>api/forms/onboarding.json</code>), or <code>/onboard</code> interviews the owner (business, industry, products and links, website, competitors, audiences, channels, voice, budget), reads the website, product pages and competitors, and writes the client's profile and Brand OS.</li>
       <li><b>Signals come in</b>Search Console, GA4, Semrush, GBP, Meta, LinkedIn, YouTube and Brand24 watch search demand and mentions all day; <code>/competitor-scan</code> watches the client's competitors.</li>
       <li><b>System of record and owner input</b>HubSpot, Airtable, Drive, Notion, Segment and Supabase hold every customer and asset. The owner sets voice, budget cap, approval bar and positioning once.</li>
       <li><b>The brain</b>Claude reasons and writes, LangGraph runs the agents, Postgres remembers, Midjourney and ElevenLabs make visuals and voice.</li>
@@ -387,7 +387,9 @@ footer { max-width: 1280px; margin: 0 auto; padding: 40px 16px 48px; color: var(
 claude
 
 # inside Claude Code
-/onboard                        # set up a business
+/onboard                        # set up a business, or:
+node scripts/team-api.mjs invite "Business name"   # form link
+node scripts/team-api.mjs import &lt;id&gt;
 node scripts/build-clients.mjs  # refresh the board and API
 /competitor-scan --client &lt;slug&gt;
 /run-signals --client &lt;slug&gt;
@@ -403,7 +405,8 @@ clients/&lt;slug&gt;/  one folder per business
 ├── brand-os/    the playbook, generated from templates
 ├── queue/  logs/
 templates/       owner, brand-os, queue, logs, profile.example.json
-api/             integrations API, packs/ (industry rules)
+api/             integrations API, packs/ (industry rules),
+                 forms/ (the onboarding form)
 board/index.html this board
 scripts/         build-clients, team-api, sync-live-data
 CLAUDE.md  README.md  TOOLS.md</pre></div>
@@ -1002,7 +1005,7 @@ function onboardingHtml() {
   return `<div class="real-head"><h3>Set up your first business</h3><span class="tag mute">no clients yet</span></div>
     <p class="sub">This team works for any business in any industry. Everything it does is derived from one onboarding, so start there:</p>
     <ol class="loop" style="margin:0">
-      <li><b>Run /onboard in Claude Code</b>It interviews the owner (business, industry, products and links, website, competitors, audiences, channels, voice, budget), reads the website, product pages and competitors, and writes the client's profile and Brand OS.</li>
+      <li><b>Send the onboarding form, or run /onboard</b><code>node scripts/team-api.mjs invite "Business name"</code> gives you a link the business fills in from any phone (then <code>import &lt;id&gt;</code>). Or <code>/onboard</code> in Claude Code interviews the owner (business, industry, products and links, website, competitors, audiences, channels, voice, budget), reads the website, product pages and competitors, and writes the client's profile and Brand OS.</li>
       <li><b>Build</b><code>node scripts/build-clients.mjs</code> validates the profile and refreshes this board and the integrations API.</li>
       <li><b>Reload this page</b>Pick the client at the top. Add more clients any time with <code>/onboard</code>.</li>
     </ol>`;

@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "brand": {
+    "name": "Social Media & Ads Team",
+    "accent": "#00d992"
+  },
+  "title": "Tell us about your business",
+  "intro": "Everything your social media and ads team does starts here: the posts, the ads, the replies and the reports. Fill in what you know; leave anything you're unsure of blank and we'll ask. Your answers save as you go, so you can come back to this link.",
+  "submitText": "Send to the team",
+  "doneText": "Thank you. The team will read your website, products and competitors next, then send you the brand playbook to review. You can still change your answers from this link until the team imports them.",
+  "sections": [
+    {
+      "id": "business",
+      "title": "Your business",
+      "fields": [
+        { "id": "name", "label": "Business name", "type": "text", "required": true, "maxLength": 120, "path": "name" },
+        { "id": "description", "label": "What do you sell, and to whom?", "help": "Two or three sentences, the way you'd explain it to a new customer.", "type": "textarea", "required": true, "maxLength": 1200, "path": "description" },
+        { "id": "why", "label": "Why do customers choose you?", "help": "One line. This becomes the heart of your positioning.", "type": "text", "maxLength": 300, "path": "positioning.why" },
+        { "id": "website", "label": "Website", "type": "url", "placeholder": "https://", "path": "website" },
+        { "id": "regions", "label": "Where do you sell?", "help": "Cities, states or 'all of India'. Press Enter or type a comma after each.", "type": "tags", "max": 20, "path": "market.regions" },
+        { "id": "languages", "label": "Languages for your posts", "type": "multiselect", "default": ["English"], "path": "market.languages",
+          "options": ["English", "Hindi", "Bengali", "Gujarati", "Kannada", "Malayalam", "Marathi", "Odia", "Punjabi", "Tamil", "Telugu", "Urdu"] }
+      ]
+    },
+    {
+      "id": "industry",
+      "title": "Your industry",
+      "help": "Each industry has claims that need care (health results, returns, admissions, prices). Pick every one that applies.",
+      "fields": [
+        { "id": "industrySummary", "label": "Describe your industry in a few words", "placeholder": "e.g. D2C skincare, family restaurant, interior design studio, coaching institute", "type": "text", "maxLength": 200, "path": "industry.summary" },
+        { "id": "packs", "label": "Closest industries", "type": "multiselect", "options": "packs", "required": true, "default": ["general"], "path": "industry.packs" }
+      ]
+    },
+    {
+      "id": "products",
+      "title": "Products and services",
+      "help": "Your top 5–10, with a link to each page. The team reads every link.",
+      "fields": [
+        { "id": "products", "label": "Products or services", "type": "list", "min": 1, "max": 40, "addText": "Add a product or service", "path": "products",
+          "fields": [
+            { "id": "name", "label": "Name", "type": "text", "required": true, "maxLength": 120, "path": "name" },
+            { "id": "category", "label": "Category", "type": "text", "maxLength": 80, "path": "category" },
+            { "id": "url", "label": "Link", "type": "url", "placeholder": "https://", "path": "url" },
+            { "id": "notes", "label": "Anything we should know", "type": "text", "maxLength": 300, "path": "notes" }
+          ] },
+        { "id": "catalogue", "label": "Full catalogue or menu page", "type": "url", "placeholder": "https://", "path": "catalogueUrl" }
+      ]
+    },
+    {
+      "id": "competitors",
+      "title": "Competitors",
+      "help": "3–5 businesses your customers compare you with. We watch them, and we never name them in your posts.",
+      "fields": [
+        { "id": "competitors", "label": "Competitors", "type": "list", "max": 10, "addText": "Add a competitor", "path": "competitors",
+          "fields": [
+            { "id": "name", "label": "Name", "type": "text", "required": true, "maxLength": 120, "path": "name" },
+            { "id": "website", "label": "Website", "type": "url", "placeholder": "https://", "path": "website" },
+            { "id": "instagram", "label": "Instagram", "type": "url", "placeholder": "https://www.instagram.com/…", "path": "social.instagram" },
+            { "id": "facebook", "label": "Facebook", "type": "url", "placeholder": "https://www.facebook.com/…", "path": "social.facebook" },
+            { "id": "youtube", "label": "YouTube", "type": "url", "placeholder": "https://www.youtube.com/@…", "path": "social.youtube" },
+            { "id": "notes", "label": "What they do well or badly", "type": "text", "maxLength": 400, "path": "notes" }
+          ] }
+      ]
+    },
+    {
+      "id": "audiences",
+      "title": "Customers",
+      "fields": [
+        { "id": "audiences", "label": "Who buys from you, and who do you want more of?", "help": "1–3 groups.", "type": "list", "max": 6, "addText": "Add a customer group", "path": "audiences",
+          "fields": [
+            { "id": "name", "label": "Group", "placeholder": "e.g. Working parents in Pune", "type": "text", "required": true, "maxLength": 120, "path": "name" },
+            { "id": "description", "label": "What they want, and what stops them buying", "type": "text", "maxLength": 400, "path": "description" }
+          ] }
+      ]
+    },
+    {
+      "id": "channels",
+      "title": "Channels",
+      "fields": [
+        { "id": "channels", "label": "Where should the team post and advertise?", "type": "multiselect", "options": "channels", "required": true, "path": "channels" }
+      ]
+    },
+    {
+      "id": "voice",
+      "title": "How you sound",
+      "fields": [
+        { "id": "words", "label": "Three words for how you should sound", "placeholder": "e.g. warm, expert, playful", "type": "tags", "max": 5, "path": "voice.words" },
+        { "id": "never", "label": "Words or phrases you'd never use", "help": "Posts using any of these are held automatically.", "type": "tags", "max": 40, "path": "voice.never" },
+        { "id": "terms", "label": "Brand terms always written in capitals", "placeholder": "e.g. SPF, BHK, NEET", "type": "tags", "max": 40, "path": "voice.terms" }
+      ]
+    },
+    {
+      "id": "promises",
+      "title": "Promises and limits",
+      "help": "Anything that reads like a promise (prices, discounts, timelines, warranties, results) always comes to you before it goes out.",
+      "fields": [
+        { "id": "discounts", "label": "Do you run discounts or offers?", "type": "select", "path": "promises.discounts",
+          "options": [ { "value": "never", "label": "Never" }, { "value": "sometimes", "label": "Sometimes, for set occasions" }, { "value": "often", "label": "Often" } ] },
+        { "id": "allowed", "label": "What can we say about price, delivery or installation times, warranties or results?", "type": "textarea", "maxLength": 1500, "path": "promises.allowed" },
+        { "id": "sensitive", "label": "Anything legally sensitive in your industry?", "placeholder": "e.g. no medical claims, SEBI rules, RERA numbers on every ad", "type": "textarea", "maxLength": 1500, "path": "promises.sensitive" }
+      ]
+    },
+    {
+      "id": "budget",
+      "title": "Ad budget",
+      "help": "Leave blank if you're not sure: then every spend change waits for your OK.",
+      "fields": [
+        { "id": "metaCap", "label": "Monthly cap for Meta ads (₹)", "type": "number", "min": 1, "max": 100000000, "path": "budget.meta.monthlyCap" },
+        { "id": "googleCap", "label": "Monthly cap for Google ads (₹)", "type": "number", "min": 1, "max": 100000000, "path": "budget.google.monthlyCap" },
+        { "id": "maxIncrease", "label": "Largest budget increase the team may propose in a day (₹)", "type": "number", "min": 1, "max": 10000000, "path": "budget.maxIncreasePerDay" }
+      ]
+    },
+    {
+      "id": "accounts",
+      "title": "Accounts (optional)",
+      "help": "Only the ID numbers. Never send passwords or access tokens here; the team connects accounts with you separately.",
+      "fields": [
+        { "id": "metaAdAccount", "label": "Meta ad account ID", "placeholder": "e.g. act_1234567890", "type": "text", "pattern": "^(act_)?\\d+$", "patternHelp": "Numbers only, optionally starting with act_", "maxLength": 40, "path": "accounts.meta.adAccountId" },
+        { "id": "gbpAccount", "label": "Google Business Profile account ID", "type": "text", "pattern": "^(accounts/)?\\d+$", "patternHelp": "Numbers only", "maxLength": 40, "path": "accounts.gbp.accountId" },
+        { "id": "gbpLocation", "label": "Google Business Profile location ID", "type": "text", "pattern": "^(locations/)?\\d+$", "patternHelp": "Numbers only", "maxLength": 40, "path": "accounts.gbp.locationId" }
+      ]
+    },
+    {
+      "id": "contact",
+      "title": "Who we talk to",
+      "fields": [
+        { "id": "contactName", "label": "Your name", "type": "text", "required": true, "maxLength": 120, "path": "contact.name" },
+        { "id": "contactEmail", "label": "Email", "type": "email", "required": true, "maxLength": 200, "path": "contact.email" },
+        { "id": "contactPhone", "label": "Phone or WhatsApp", "type": "text", "maxLength": 30, "path": "contact.phone" },
+        { "id": "confirm", "label": "These details are accurate, and the team may read our website, product pages and the competitors listed.", "type": "checkbox", "required": true, "path": "contact.confirmed" }
+      ]
+    }
+  ]
+}
