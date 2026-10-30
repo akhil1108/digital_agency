@@ -4,6 +4,7 @@
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { basename } from 'node:path';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { loadConfig, checkConfig } from './config.js';
@@ -17,8 +18,8 @@ import { loadForm, submissionToProfile, DEFAULT_FORM } from './form.js';
 import { UpstreamError } from './http.js';
 
 const CACHE_MS = 5 * 60 * 1000;
-// The owner approvals page and the onboarding form: static files, served with a policy that allows nothing but this origin.
-const PAGE = Object.fromEntries(['approve', 'onboard'].flatMap(n => [
+// The owner approvals page, the onboarding form and the agency console: static files, served with a policy that allows nothing but this origin.
+const PAGE = Object.fromEntries(['approve', 'onboard', 'admin'].flatMap(n => [
   [`/${n}`, [`${n}.html`, 'text/html; charset=utf-8']], [`/${n}.js`, [`${n}.js`, 'text/javascript; charset=utf-8']], [`/${n}.css`, [`${n}.css`, 'text/css; charset=utf-8']],
 ]));
 const PAGE_HEADERS = {
@@ -74,7 +75,8 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   if (problems.length) throw new Error(problems.join(' '));
   store ||= await openStore(cfg.dataDir);
   const clients = Object.fromEntries(Object.values(cfg.clients).map(c => [c.slug, clientContext(c, { cfg, store, fetchImpl, now })]));
-  const form = loadForm({ file: cfg.onboardingForm || DEFAULT_FORM, packs: PACKS });
+  const formFile = cfg.onboardingForm || DEFAULT_FORM;
+  const form = loadForm({ file: formFile, packs: PACKS });
 
   const app = Fastify({ logger: logger && { redact: ['req.headers.authorization'] }, bodyLimit: 64 * 1024 });
   await app.register(cors, { origin: cfg.corsOrigins.length ? cfg.corsOrigins : false, allowedHeaders: ['Authorization', 'Content-Type'], methods: ['GET', 'POST'] });
@@ -179,6 +181,8 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
     const base = cfg.publicUrl || `${req.protocol}://${req.headers.host}`;
     return reply.code(201).send({ ...listed(rec), url: `${base}/onboard#${token}` });
   });
+  // The live form as the business sees it, for the agency console's preview.
+  app.get('/v1/onboarding/form', { preHandler: agentOnly }, async () => ({ file: basename(String(formFile instanceof URL ? formFile.pathname : formFile)), form }));
   app.get('/v1/onboarding', { preHandler: agentOnly }, async () => ({
     onboarding: (await store.list('onboarding')).sort((a, b) => b.created_at.localeCompare(a.created_at)).map(listed),
   }));
