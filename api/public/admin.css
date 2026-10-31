@@ -1,0 +1,45 @@
+/* The agency console: the /approve page's system (same tokens and components), a little wider, plus tabs and tables. */
+@import url("/approve.css");
+.bar, main, .tabs { max-width: 1040px; }
+.tabs { margin: 0 auto; padding: 0 16px; display: flex; gap: 4px; overflow-x: auto; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--ink-muted); font: 500 14.5px var(--sans); padding: 10px 12px; cursor: pointer; white-space: nowrap; }
+.tabs button[aria-selected="true"] { color: var(--ink-strong); border-bottom-color: var(--accent); }
+.tabs button:hover { color: var(--ink); }
+code { font: 13px var(--mono); background: var(--panel-2); padding: 1px 6px; border-radius: 4px; overflow-wrap: anywhere; }
+a { color: var(--accent); }
+h3 { margin: 0 0 4px; font-size: 16px; color: var(--ink-strong); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
+.grid .card { margin: 0; display: flex; flex-direction: column; }
+.stat { display: flex; gap: 18px; margin: 10px 0; flex-wrap: wrap; }
+.stat div { font-size: 12.5px; color: var(--muted); }
+.stat b { display: block; font: 550 22px var(--mono); color: var(--ink-strong); }
+.stat b.warn { color: var(--warn); }
+.card .list { list-style: none; padding: 0; margin: 8px 0 0; display: grid; gap: 6px; font-size: 14px; }
+.card .list li { border-top: 1px solid var(--line); padding-top: 6px; overflow-wrap: anywhere; }
+.card .list small { display: block; font: 12px var(--mono); color: var(--muted); }
+.card .foot { margin-top: auto; padding-top: 10px; }
+.invite .row2 { display: grid; grid-template-columns: 1fr 160px; gap: 12px; }
+@media (max-width: 560px) { .invite .row2 { grid-template-columns: 1fr; } }
+.newlink { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.warnline { color: var(--warn); font-size: 13.5px; margin: 0 0 8px; }
+.linkbox { background: var(--panel-2); border-radius: 6px; padding: 10px 12px; }
+.linkbox code { background: none; padding: 0; color: var(--ink-strong); }
+.acts.left { justify-content: flex-start !important; }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.table-wrap { border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th { text-align: left; font-size: 11.5px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td.mono { font: 12.5px var(--mono); color: var(--ink-muted); white-space: nowrap; }
+td .btn + .btn { margin-left: 6px; }
+dialog { width: min(720px, calc(100vw - 32px)); max-height: 86vh; overflow: auto; }
+dl { display: grid; grid-template-columns: 180px 1fr; gap: 6px 14px; margin: 0; font-size: 14px; }
+dl dt { color: var(--muted); }
+dl dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 560px) { dl { grid-template-columns: 1fr; } dl dd { margin-bottom: 6px; } }
+pre.cmd { background: var(--panel-2); border-radius: 6px; padding: 10px 12px; font: 13px var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; }
+h3.section { margin-top: 22px; }
+.grid .card .top { margin: 8px 0 0; }
+.fields { width: 100%; }
+.tag.mute { color: var(--muted); }

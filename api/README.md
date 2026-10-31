@@ -43,6 +43,19 @@ can be revoked: `POST /v1/onboarding/:id/revoke`. Set `PUBLIC_URL` so links use 
 **Customise the form** (questions, wording, branding) in `forms/onboarding.json`, or point `ONBOARDING_FORM`
 at your own file: see [`forms/README.md`](forms/README.md).
 
+## Agency console
+
+`https://<your-api>/admin` is the agency's screen: sign in with the agent key (`API_KEY`; an owner key is refused).
+
+- **Clients**: every business, whether Meta and Google Business Profile are connected, and what is waiting for
+  its owner. Read-only: only the owner approves, at `/approve`.
+- **Onboarding**: create a link (copy it, or share it on WhatsApp), see who has started, sent or been imported,
+  revoke a link, and open a submission to read it, copy the import commands or download its `profile.json`.
+- **Form**: the live onboarding form, section by section, with each question's type and where its answer is saved.
+
+The agent key reads every client, so only sign in on the agency's own devices ("Remember" keeps it in that
+browser; otherwise it is gone when the tab closes).
+
 ## Approve from your phone
 
 Each business owner opens `https://<your-api>/approve` and pastes their **owner key** once (tick "Remember on this device" on your own
@@ -112,6 +125,8 @@ All `/v1` routes take `Authorization: Bearer <key>`. `C` is `/v1/clients/:client
 | GET | `/health` | anyone | Up, dry-run state, number of clients (no names) |
 | GET | `/approve` | anyone (signs in with an owner key) | The owner approvals page |
 | GET | `/onboard` | anyone (with an invite link) | The onboarding form |
+| GET | `/admin` | anyone (signs in with the agent key) | The agency console |
+| GET | `/v1/onboarding/form` | agent | The live onboarding form and the file it came from |
 | GET, POST | `/onboard/api` | invite token | The form and saved answers; save a draft, or `{ "submit": true }` to send |
 | POST | `/v1/onboarding/invites` | agent | New invite link (`{ "label", "days" }`, 1–60 days) |
 | GET | `/v1/onboarding`, `/v1/onboarding/:id` | agent | Invites and their status; one with its answers and profile |

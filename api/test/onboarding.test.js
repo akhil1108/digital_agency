@@ -182,3 +182,21 @@ test('the form page is served with the strict policy', async () => {
     assert.doesNotMatch((await call('GET', '/onboard.js')).body, /innerHTML/, 'answers are never parsed as HTML');
   } finally { await cleanup(); }
 });
+
+test('the agency console is served with the strict policy, and the form preview is agent-only', async () => {
+  const { call, cleanup } = await setup();
+  try {
+    for (const p of ['/admin', '/admin.js', '/admin.css']) {
+      const r = await call('GET', p);
+      assert.equal(r.statusCode, 200, p);
+      assert.match(r.headers['content-security-policy'], /default-src 'none'/);
+    }
+    assert.doesNotMatch((await call('GET', '/admin.js')).body, /innerHTML/, 'names and answers are never parsed as HTML');
+    const f = await call('GET', '/v1/onboarding/form', AGENT);
+    assert.equal(f.statusCode, 200);
+    assert.equal(f.json().file, 'onboarding.json');
+    assert.ok(f.json().form.sections.length > 5);
+    assert.equal((await call('GET', '/v1/onboarding/form', OWNER)).statusCode, 403);
+    assert.equal((await call('GET', '/v1/onboarding/form')).statusCode, 401);
+  } finally { await cleanup(); }
+});

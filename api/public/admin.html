@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Agency Console</title>
+<link rel="stylesheet" href="/admin.css">
+<script src="/admin.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5L13.5 2z"/></svg>Agency console</div>
+    <span class="pill" id="mode" hidden></span>
+    <button class="btn small" id="signOut" hidden>Sign out</button>
+  </div>
+  <nav class="tabs" id="tabs" role="tablist" hidden>
+    <button role="tab" data-tab="clients" aria-selected="true">Clients</button>
+    <button role="tab" data-tab="onboarding">Onboarding <span class="count" id="newCount"></span></button>
+    <button role="tab" data-tab="form">Form</button>
+  </nav>
+</header>
+<main>
+  <section id="signIn" hidden>
+    <h1>Sign in</h1>
+    <p class="sub">Paste the agency's agent key (the <code>API_KEY</code> on this server). It reads every client and creates onboarding links; it can't approve anything. Business owners sign in at <a href="/approve">/approve</a> instead.</p>
+    <form id="keyForm">
+      <label for="key">Agent key</label>
+      <input id="key" type="password" autocomplete="current-password" spellcheck="false" required minlength="24">
+      <label class="check"><input type="checkbox" id="remember"> Remember on this device</label>
+      <p class="error" id="keyError" role="alert"></p>
+      <button class="btn primary" type="submit">Sign in</button>
+    </form>
+  </section>
+
+  <section data-panel="clients" hidden>
+    <div class="head"><h1>Clients <span class="count" id="clientCount"></span></h1><button class="btn small" data-refresh>Refresh</button></div>
+    <p class="sub">Every business this team runs. Changes to a platform wait for that business's owner, who approves them at <code>/approve</code>; nobody here can.</p>
+    <div id="clients"></div>
+  </section>
+
+  <section data-panel="onboarding" hidden>
+    <div class="head"><h1>Onboarding</h1><button class="btn small" data-refresh>Refresh</button></div>
+    <p class="sub">Send a business a link; they fill in the form from any phone or laptop. When they've sent it, download the profile or run the import command, then <code>/onboard --client &lt;slug&gt;</code> in Claude Code for the research and the Brand OS.</p>
+    <form class="card invite" id="inviteForm">
+      <h3>New onboarding link</h3>
+      <div class="row2">
+        <div><label for="inviteLabel">Business name or note</label><input id="inviteLabel" maxlength="200" placeholder="e.g. Sunrise Dental, Pune"></div>
+        <div><label for="inviteDays">Valid for (days)</label><input id="inviteDays" type="number" min="1" max="60" value="14"></div>
+      </div>
+      <button class="btn primary" type="submit">Create link</button>
+      <div class="newlink" id="newLink" hidden>
+        <p class="warnline">Anyone with this link can fill in the form. It's shown once: copy it now.</p>
+        <div class="linkbox"><code id="linkText"></code></div>
+        <div class="acts left">
+          <button class="btn small" type="button" id="copyLink">Copy link</button>
+          <a class="btn small" id="waLink" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+        </div>
+      </div>
+    </form>
+    <div id="invites"></div>
+  </section>
+
+  <section data-panel="form" hidden>
+    <div class="head"><h1>Onboarding form</h1></div>
+    <p class="sub" id="formSource"></p>
+    <div id="formPreview"></div>
+  </section>
+
+  <p class="error" id="loadError" role="alert"></p>
+</main>
+
+<dialog id="detail">
+  <form method="dialog">
+    <h2 id="detailTitle"></h2>
+    <div id="detailBody"></div>
+    <div class="acts"><button class="btn" value="close">Close</button></div>
+  </form>
+</dialog>
+<dialog id="confirm">
+  <form method="dialog">
+    <h2 id="confirmTitle"></h2>
+    <p id="confirmBody"></p>
+    <div class="acts">
+      <button class="btn" value="cancel">Cancel</button>
+      <button class="btn danger" value="ok" id="confirmOk">Revoke</button>
+    </div>
+  </form>
+</dialog>
+</body>
+</html>
