@@ -74,7 +74,7 @@
     $('clientCount').textContent = clients.length || '';
     const root = $('clients');
     if (!clients.length) {
-      root.replaceChildren(el('p', { class: 'empty' }, 'No clients yet. Create an onboarding link on the Onboarding tab, import what they send, then run ', el('code', { text: 'node scripts/build-clients.mjs' }), ' and redeploy.'));
+      root.replaceChildren(el('p', { class: 'empty', text: 'No clients yet. Create an onboarding link on the Onboarding tab; when the business sends the form, open it there and activate it.' }));
       return;
     }
     const cards = await Promise.all(clients.map(async c => {
@@ -88,14 +88,19 @@
       return el('article', { class: 'card' },
         el('h3', { text: c.name }),
         el('div', { class: 'meta', text: c.slug }),
-        el('div', { class: 'top', style: undefined },
+        el('div', { class: 'top' },
+          c.live && !c.inRepo ? tag('Live: not in the repo yet', 'warn') : c.live ? tag('Live + repo', 'ok') : tag('From the repo', 'mute'),
           tag(c.platforms.meta ? 'Meta connected' : 'Meta not connected', c.platforms.meta ? 'ok' : 'mute'),
           tag(c.platforms.gbp ? 'GBP connected' : 'GBP not connected', c.platforms.gbp ? 'ok' : 'mute')),
         el('div', { class: 'stat' },
           el('div', {}, el('b', { class: pending.length ? 'warn' : '', text: String(pending.length) }), 'waiting for the owner'),
           el('div', {}, el('b', { text: String(month.length) }), 'decided in 30 days')),
         pending.length ? list : el('p', { class: 'empty', text: 'Nothing waiting.' }),
-        el('div', { class: 'foot meta', text: 'Proposals: node scripts/team-api.mjs --client ' + c.slug + ' actions' }));
+        el('div', { class: 'foot' },
+          c.live && !c.inRepo ? el('p', { class: 'meta', text: 'Bring it into the repo for the research and the Brand OS: node scripts/team-api.mjs sync, then /onboard --client ' + c.slug }) : null,
+          c.ownerKey === 'issued'
+            ? el('button', { class: 'btn small', type: 'button', text: 'New owner key', onclick: () => rotate(c) })
+            : el('p', { class: 'meta', text: 'Owner key: set in the server environment' })));
     }));
     root.replaceChildren(el('div', { class: 'grid' }, ...cards));
   }
@@ -172,11 +177,14 @@
           ...Object.entries(p.extra || {}).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]),
         ];
         body.append(el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', {}, typeof v === 'string' || typeof v === 'number' ? String(v) : v)])));
+        if (o.status === 'submitted') body.append(activateBlock(o, p));
         const cmd = `node scripts/team-api.mjs import ${o.id}\n/onboard --client ${p.slug}`;
         const dl = el('a', { class: 'btn small', text: 'Download profile.json', download: 'profile.json', href: URL.createObjectURL(new Blob([JSON.stringify(p, null, 2) + '\n'], { type: 'application/json' })) });
         body.append(
-          el('h3', { class: 'section', text: o.status === 'imported' ? 'Imported' : 'Bring it in' }),
-          el('p', { class: 'sub', text: o.status === 'imported' ? 'Already imported. The form is read-only for them now.' : 'Run these in the repo (the import writes clients/<slug>/profile.json and marks it imported), or download the profile and put it there yourself.' }),
+          el('h3', { class: 'section', text: o.status === 'imported' ? (o.client ? 'Activated' : 'Imported') : 'Or bring it into the repo first' }),
+          el('p', { class: 'sub', text: o.status === 'imported'
+            ? (o.client ? `This is now the client "${o.client}". The form is read-only for them. To work on its Brand OS: node scripts/team-api.mjs sync, then /onboard --client ${o.client}.` : 'Already imported. The form is read-only for them now.')
+            : 'Run these in the repo (the import writes clients/<slug>/profile.json and marks it imported; the client goes live on the next deploy), or download the profile and put it there yourself.' }),
           el('pre', { class: 'cmd', text: cmd }),
           el('div', { class: 'acts left' }, el('button', { class: 'btn small', type: 'button', text: 'Copy commands', onclick: e => copy(cmd, e.currentTarget) }), dl));
       }
@@ -184,8 +192,62 @@
     } catch (e) { fail(e); }
   }
 
+  // ---------- Live clients and owner keys ----------
+  function activateBlock(o, p) {
+    const slug = el('input', { id: 'activateSlug', value: p.slug, maxlength: '40', spellcheck: 'false', pattern: '[a-z0-9]+(-[a-z0-9]+)*' });
+    const err = el('p', { class: 'error', role: 'alert' });
+    const go = el('button', { class: 'btn primary', type: 'button', text: 'Activate as a client' });
+    const box = el('div', { class: 'activate' },
+      el('h3', { class: 'section', text: 'Activate as a client' }),
+      el('p', { class: 'sub', text: `${p.name} becomes a client right away: the team can propose changes for it, and its owner gets a key for /approve. No import or redeploy needed.` }),
+      el('label', { for: 'activateSlug', text: 'Client ID (lowercase letters, numbers and dashes; used in folder names)' }), slug, err, go);
+    go.addEventListener('click', async () => {
+      err.textContent = ''; go.disabled = true;
+      try {
+        const r = await api(`/v1/onboarding/${encodeURIComponent(o.id)}/activate`, { method: 'POST', body: JSON.stringify(slug.value.trim() && slug.value.trim() !== p.slug ? { slug: slug.value.trim() } : {}) });
+        box.replaceWith(keyPanel(r, p.contact?.name));
+        loadInvites().catch(fail);
+      } catch (e) { if (e.status === 401) return fail(e); err.textContent = e.message; }
+      finally { go.disabled = false; }
+    });
+    return box;
+  }
+  // Shown once: the server keeps only a hash, so a lost key means issuing a new one.
+  function keyPanel(r, contact) {
+    const share = `Your approvals page for ${r.client.name}: ${r.approve_url}\nWe'll send your owner key separately. Nothing is posted or spent without your OK there.`;
+    return el('div', { class: 'keypanel' },
+      el('h3', { class: 'section', text: `${r.client.name} is live` }),
+      el('p', { class: 'warnline', text: `This is the owner key for ${contact || 'the business owner'}. It is shown once and can't be shown again. Give it to them only, directly: it approves real changes to their accounts. Nobody at the agency, and no agent, should keep a copy.` }),
+      el('div', { class: 'linkbox' }, el('code', { text: r.owner_key })),
+      el('div', { class: 'acts left' },
+        el('button', { class: 'btn small', type: 'button', text: 'Copy key', onclick: e => copy(r.owner_key, e.currentTarget) }),
+        el('button', { class: 'btn small', type: 'button', text: 'Copy approvals link', onclick: e => copy(r.approve_url, e.currentTarget) }),
+        el('a', { class: 'btn small', target: '_blank', rel: 'noopener noreferrer', href: 'https://wa.me/?text=' + encodeURIComponent(share), text: 'Send approvals link on WhatsApp' })),
+      el('p', { class: 'meta', text: 'The WhatsApp message carries the link only, never the key.' }));
+  }
+  function rotate(c) {
+    ask('Issue a new owner key?', `${c.name}'s current key stops working at once. You'll see the new one once, to give to the owner.`, 'Issue new key', async () => {
+      try {
+        const r = await api(`/v1/clients/${encodeURIComponent(c.slug)}/owner-key`, { method: 'POST' });
+        $('detailTitle').textContent = 'New owner key';
+        $('detailBody').replaceChildren(keyPanel(r));
+        $('detail').showModal();
+      } catch (e) { fail(e); }
+    });
+  }
+  function ask(title, body, ok, then) {
+    const d = $('confirm');
+    $('confirmTitle').textContent = title;
+    $('confirmBody').textContent = body;
+    $('confirmOk').textContent = ok;
+    d.onclose = () => { if (d.returnValue === 'ok') then(); };
+    d.returnValue = '';
+    d.showModal();
+  }
+
   function revoke(o) {
     const d = $('confirm');
+    $('confirmOk').textContent = 'Revoke';
     $('confirmTitle').textContent = 'Revoke this link?';
     $('confirmBody').textContent = `${o.name || o.label || 'This business'} won't be able to open the form any more${o.status === 'submitted' ? ', and what they sent will not be imported' : ''}. You can create a new link later.`;
     d.onclose = async () => {
@@ -239,7 +301,11 @@
     catch (err) { key = ''; $('keyError').textContent = err.status === 401 ? 'That key was not accepted.' : err.message; }
   });
   $('signOut').addEventListener('click', () => signOut());
-  $('detail').addEventListener('close', () => $('detailBody').querySelectorAll('a[download]').forEach(a => URL.revokeObjectURL(a.href)));
+  $('detail').addEventListener('close', () => {
+    $('detailBody').querySelectorAll('a[download]').forEach(a => URL.revokeObjectURL(a.href));
+    $('detailBody').replaceChildren(); // an owner key never stays on the page after the dialog closes
+    if (tab === 'clients') loadClients().catch(fail);
+  });
 
   const saved = store.get();
   if (saved) signIn(saved).catch(() => signOut('Sign in again.'));

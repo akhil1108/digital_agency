@@ -50,8 +50,20 @@ at your own file: see [`forms/README.md`](forms/README.md).
 - **Clients**: every business, whether Meta and Google Business Profile are connected, and what is waiting for
   its owner. Read-only: only the owner approves, at `/approve`.
 - **Onboarding**: create a link (copy it, or share it on WhatsApp), see who has started, sent or been imported,
-  revoke a link, and open a submission to read it, copy the import commands or download its `profile.json`.
+  revoke a link, and open a submission to read it, **activate it as a client**, copy the import commands or
+  download its `profile.json`.
 - **Form**: the live onboarding form, section by section, with each question's type and where its answer is saved.
+
+**Activating a client** needs no import and no redeploy: the business becomes a client at once, with its voice
+rules, competitors and budget cap from the form, and the shared Meta and Google credentials if its account ids
+were given. The console shows its **owner key once**; the server keeps only a hash. Give it to the owner directly
+(the WhatsApp button sends the `/approve` link, never the key). A lost key can't be shown again: **New owner key**
+on the Clients tab replaces it, and the old one stops at once. Owners whose key is set as `OWNER_KEY__<SLUG>` in
+the environment keep using that.
+
+Live clients are stored in `DATA_DIR`. To work on one's research and Brand OS, bring it into the repo with
+`node scripts/team-api.mjs sync`, then `/onboard --client <slug>`. Once it is in the repo (and `clients.json`),
+the repo's profile settings win on the next deploy, and the issued owner key keeps working.
 
 The agent key reads every client, so only sign in on the agency's own devices ("Remember" keeps it in that
 browser; otherwise it is gone when the tab closes).
@@ -127,6 +139,9 @@ All `/v1` routes take `Authorization: Bearer <key>`. `C` is `/v1/clients/:client
 | GET | `/onboard` | anyone (with an invite link) | The onboarding form |
 | GET | `/admin` | anyone (signs in with the agent key) | The agency console |
 | GET | `/v1/onboarding/form` | agent | The live onboarding form and the file it came from |
+| POST | `/v1/onboarding/:id/activate` | agent | Make a sent form a client now (`{ "slug" }` optional); returns its owner key once |
+| POST | `C/owner-key` | agent | Replace an issued owner key; returns the new one once |
+| GET | `C/profile` | agent, owner | The profile a live client was activated with (for `sync`) |
 | GET, POST | `/onboard/api` | invite token | The form and saved answers; save a draft, or `{ "submit": true }` to send |
 | POST | `/v1/onboarding/invites` | agent | New invite link (`{ "label", "days" }`, 1–60 days) |
 | GET | `/v1/onboarding`, `/v1/onboarding/:id` | agent | Invites and their status; one with its answers and profile |

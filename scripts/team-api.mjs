@@ -15,6 +15,10 @@
 //   node scripts/team-api.mjs onboarding                             # every invite and its status
 //   node scripts/team-api.mjs submission <id>                        # the answers and the profile they make
 //   node scripts/team-api.mjs import <id> [--force]                  # write clients/<slug>/profile.json from it
+//   node scripts/team-api.mjs sync [--force]                         # copy clients activated in the console into clients/
+//
+// Activating a client and issuing its owner key happen only in the agency console (/admin), by a person:
+// owner keys never pass through this script.
 //
 // --client can be left out when there is exactly one client. API_URL and API_KEY (the agent key) come from the
 // environment or the repo's .env; `check` reads clients/<slug>/profile.json instead. Prints JSON.
@@ -24,7 +28,7 @@ import { join } from 'node:path';
 import { ROOT, loadClients, rulesConfig } from './clients.mjs';
 
 const USAGE = 'usage: team-api.mjs [--client <slug>] check <text> | clients | signals | board-data | actions [status] | action <id> | propose <json|->'
-  + ' | invite [label] [--days N] | onboarding | submission <id> | import <id> [--force]';
+  + ' | invite [label] [--days N] | onboarding | submission <id> | import <id> [--force] | sync [--force]';
 
 loadDotEnv();
 const args = process.argv.slice(2);
@@ -64,6 +68,30 @@ if (cmd === 'invite') {
 }
 if (cmd === 'onboarding') { console.log(JSON.stringify((await call('GET', '/v1/onboarding')).onboarding, null, 2)); process.exit(0); }
 if (cmd === 'submission') { if (!arg) fail(USAGE); console.log(JSON.stringify(await call('GET', `/v1/onboarding/${encodeURIComponent(arg)}`), null, 2)); process.exit(0); }
+// Clients activated in the console live on the server; this brings their profiles into the repo, where /onboard
+// does the research and writes the Brand OS. Existing profiles are left alone unless --force.
+if (cmd === 'sync') {
+  const { clients } = await call('GET', '/v1/clients');
+  const done = [];
+  for (const c of clients.filter(c => c.live)) {
+    const dir = join(ROOT, 'clients', c.slug), file = join(dir, 'profile.json');
+    if (existsSync(file) && !force) { console.log(`${c.slug}: already in the repo (skip; --force replaces it)`); continue; }
+    const r = await call('GET', `/v1/clients/${encodeURIComponent(c.slug)}/profile`);
+    const p = { ...r.profile, sources: [{ url: 'onboarding form', fetchedAt: r.created_at.slice(0, 10), usedFor: `everything here (${r.onboarding_id})` }, ...(r.profile.sources || [])] };
+    mkdirSync(join(dir, 'research'), { recursive: true });
+    writeFileSync(file, JSON.stringify(p, null, 2) + '\n');
+    if (r.onboarding_id) {
+      const o = await call('GET', `/v1/onboarding/${encodeURIComponent(r.onboarding_id)}`);
+      writeFileSync(join(dir, 'research', 'onboarding-form.json'), JSON.stringify({ id: o.id, submitted_at: o.submitted_at, answers: o.answers }, null, 2) + '\n');
+    }
+    done.push(c.slug);
+    console.log(`${c.slug}: wrote clients/${c.slug}/profile.json`);
+  }
+  const { errors } = loadClients();
+  if (errors.length) fail(`Some profiles have problems:\n${errors.join('\n')}`);
+  console.log(done.length ? `Next, for each: /onboard --client <slug> (research + Brand OS), then node scripts/build-clients.mjs.` : 'Nothing new to sync.');
+  process.exit(0);
+}
 if (cmd === 'import') {
   if (!arg) fail(USAGE);
   const r = await call('GET', `/v1/onboarding/${encodeURIComponent(arg)}`);
