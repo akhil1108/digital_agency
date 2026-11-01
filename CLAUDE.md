@@ -76,6 +76,8 @@ round of signals. That return edge is what makes the system a loop.
 - `/onboard`: set up a new client (interview, research of the website, products and competitors, the whole Brand OS).
   Businesses can also fill in the onboarding form themselves: `node scripts/team-api.mjs invite "<name>"`, then
   `node scripts/team-api.mjs import <id>` and `/onboard --client <slug>`. The form is defined in `api/forms/onboarding.json`.
+  Clients activated in the agency console (`/admin`) are live on the API before they're in the repo:
+  `node scripts/team-api.mjs sync` brings their profiles into `clients/`.
 - `/competitor-scan --client <slug>`: re-read the client's competitors and report what changed
 - `/run-signals --client <slug>`: run the loop on the client's real data from the integrations API
 - Interrupts, each with `--client <slug>`: `/search-demand-spikes`, `/competitor-drops-a-promo`, `/one-star-review-lands`,
@@ -88,6 +90,7 @@ After creating or editing any `profile.json`, run `node scripts/build-clients.mj
 - Never publish, post, send, or spend without the owner's approval.
 - Platform changes go through the integrations API (`api/`): propose with
   `node scripts/team-api.mjs --client <slug> propose` (agent key), then stop. Only that client's owner key approves.
-  Never ask for, store or use an owner key yourself.
+  Never ask for, store or use an owner key yourself. Owner keys are issued only by a person, in the agency
+  console (`/admin`) when they activate a client; `team-api.mjs` has no command for it, by design.
 - Meta Ads and Google Business Profile connect through `api/` (see `api/README.md`). Other tools are not configured;
   `TOOLS.md` lists what each is for.

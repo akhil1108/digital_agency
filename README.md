@@ -17,8 +17,9 @@ node scripts/team-api.mjs invite "Business name"   # a link to send them
 node scripts/team-api.mjs import <id>              # once they've sent it: writes clients/<slug>/profile.json
 ```
 
-Or do the same from the browser: the agency console at `https://<your-api>/admin` creates links (with a
-WhatsApp share), shows who has sent the form, and downloads each profile. Then `/onboard --client <slug>` in
+Or do it all from the browser: the agency console at `https://<your-api>/admin` creates links (with a WhatsApp
+share), shows who has sent the form, and **activates** a sent form as a client on the spot, with no redeploy. It
+shows the owner's key for `/approve` once. `node scripts/team-api.mjs sync` then brings live clients into the repo. Then `/onboard --client <slug>` in
 Claude Code does the research and writes the Brand OS. The form's questions,
 wording and branding live in one file your team can change: [`api/forms/`](api/forms/README.md).
 

@@ -9,7 +9,8 @@ You are setting up a complete social media and ads team for **one business**. Ev
 later is derived from what you collect and research here, so be thorough and never invent facts.
 
 ## 0. Did they fill in the onboarding form?
-If `--client <slug>` is given and `clients/<slug>/profile.json` exists (imported with `team-api.mjs import`), start
+If `--client <slug>` is given and the client was activated in the agency console but isn't in `clients/` yet, run
+`node scripts/team-api.mjs sync` first. If `clients/<slug>/profile.json` exists (from `sync` or `team-api.mjs import`), start
 from it and `clients/<slug>/research/onboarding-form.json`: skip every question they already answered, ask only
 for what's missing or unclear, then go on to research. Their answers count as "from the owner".
 If the owner would rather fill in a form than be interviewed, create a link with

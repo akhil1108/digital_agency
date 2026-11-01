@@ -43,3 +43,8 @@ h3.section { margin-top: 22px; }
 .grid .card .top { margin: 8px 0 0; }
 .fields { width: 100%; }
 .tag.mute { color: var(--muted); }
+.activate, .keypanel { border-top: 1px solid var(--line); margin-top: 18px; }
+.activate input { max-width: 360px; font-family: var(--mono); }
+.activate .btn { margin-top: 12px; }
+.keypanel .linkbox code { font-size: 14px; }
+.grid .card .foot .btn { margin-top: 4px; }

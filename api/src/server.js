@@ -15,6 +15,7 @@ import { deriveSignals } from './signals.js';
 import { createActions, ActionError, ACTION_TYPES } from './actions.js';
 import { rulesFor, PACKS } from './voice.js';
 import { loadForm, submissionToProfile, DEFAULT_FORM } from './form.js';
+import { apiEntry, validateProfile } from './profile.js';
 import { UpstreamError } from './http.js';
 
 const CACHE_MS = 5 * 60 * 1000;
@@ -71,10 +72,18 @@ function clientContext(c, { cfg, store, fetchImpl, now }) {
 }
 
 export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, logger = true, now = () => new Date() } = {}) {
-  const problems = checkConfig(cfg);
-  if (problems.length) throw new Error(problems.join(' '));
   store ||= await openStore(cfg.dataDir);
-  const clients = Object.fromEntries(Object.values(cfg.clients).map(c => [c.slug, clientContext(c, { cfg, store, fetchImpl, now })]));
+  // Every client: those in clients.json (from the repo's profiles), plus those activated from the agency console,
+  // which live in the store with only a hash of their owner key. A client in both keeps the repo's settings (the
+  // profile there is the one the team edits) and, unless OWNER_KEY__<SLUG> is set, the key issued at activation.
+  const registry = { ...cfg.clients };
+  const live = Object.fromEntries((await store.list('clients')).filter(r => r.status === 'active').map(r => [r.slug, r]));
+  for (const r of Object.values(live)) {
+    registry[r.slug] = registry[r.slug] ? { ...registry[r.slug], ownerKeyHash: r.owner_key_hash } : { ...cfg.makeClient(r.slug, apiEntry(r.profile)), ownerKeyHash: r.owner_key_hash };
+  }
+  const problems = checkConfig({ ...cfg, clients: registry });
+  if (problems.length) throw new Error(problems.join(' '));
+  const clients = Object.fromEntries(Object.values(registry).map(c => [c.slug, clientContext(c, { cfg, store, fetchImpl, now })]));
   const formFile = cfg.onboardingForm || DEFAULT_FORM;
   const form = loadForm({ file: formFile, packs: PACKS });
 
@@ -82,12 +91,14 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   await app.register(cors, { origin: cfg.corsOrigins.length ? cfg.corsOrigins : false, allowedHeaders: ['Authorization', 'Content-Type'], methods: ['GET', 'POST'] });
 
   // Auth: Bearer <API_KEY> is the agency's agent role (read + propose, every client).
-  // Bearer <OWNER_KEY__SLUG> is that client's owner (read, propose, approve and reject, that client only).
+  // Bearer <owner key> is that client's owner (read, propose, approve and reject, that client only): either
+  // OWNER_KEY__SLUG from the environment, or a key issued by the agency console, checked against its hash.
   const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
   app.addHook('onRequest', async (req, reply) => {
     if (!req.url.startsWith('/v1/')) return;
     const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    const owner = token && Object.values(cfg.clients).find(c => same(token, c.ownerKey));
+    const h = token && sha256(token);
+    const owner = token && Object.values(registry).find(c => c.ownerKey ? same(token, c.ownerKey) : c.ownerKeyHash && same(h, c.ownerKeyHash));
     if (owner) { req.role = 'owner'; req.client = owner.slug; }
     else if (token && same(token, cfg.apiKey)) req.role = 'agent';
     else return reply.code(401).send({ error: 'missing or invalid API key' });
@@ -118,7 +129,11 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   // Public health check: no client names, just whether the service is up.
   app.get('/health', async () => ({ ok: true, dryRun: cfg.dryRun, clients: Object.keys(clients).length }));
 
-  const summary = c => ({ slug: c.slug, name: c.name, platforms: { meta: Boolean(c.meta), gbp: Boolean(c.gbp) } });
+  const summary = c => ({
+    slug: c.slug, name: c.name, platforms: { meta: Boolean(c.meta), gbp: Boolean(c.gbp) },
+    // live: activated from the console (not in the repo yet, or both); ownerKey: where the owner's key comes from.
+    live: Boolean(live[c.slug]), inRepo: Boolean(cfg.clients[c.slug]), ownerKey: registry[c.slug].ownerKey ? 'environment' : 'issued',
+  });
   app.get('/v1/whoami', async req => ({ role: req.role, client: req.client || null, clients: visible(req).map(summary) }));
   app.get('/v1/clients', async req => ({ clients: visible(req).map(summary) }));
 
@@ -163,7 +178,7 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   // ---------- Onboarding ----------
   // The agency (agent key) creates an invite link; the business fills the form at /onboard with that link
   // alone. The token is in the link's #fragment, so it never reaches server logs; only its hash is stored.
-  const agentOnly = async (req, reply) => { if (req.role !== 'agent') return reply.code(403).send({ error: "only the agency's agent key manages onboarding" }); };
+  const agentOnly = async (req, reply) => { if (req.role !== 'agent') return reply.code(403).send({ error: "only the agency's agent key can do this" }); };
   const listed = ({ token_hash, answers, profile, ...r }) => ({ ...r, name: profile?.name || answers?.name || null });
   const full = ({ token_hash, ...r }) => r;
   const event = (r, ev, extra = {}) => ({ ...extra, history: [...r.history, { event: ev, at: now().toISOString() }] });
@@ -224,6 +239,49 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
       return reply.code(422).send({ error: 'Some answers need a fix before sending.', errors });
     }
     return formState(await store.update('onboarding', req.onb.id, event(req.onb, 'submitted', { answers, profile, status: 'submitted', saved_at: at, submitted_at: at })));
+  });
+
+  // ---------- Live clients ----------
+  // Activating a sent form makes the business a client right away: no import, no redeploy. Its owner key is
+  // shown once and only its hash is kept. `team-api.mjs sync` then copies the profile into the repo for the
+  // research and the Brand OS.
+  const issueKey = () => { const k = `own_${randomBytes(32).toString('base64url')}`; return { key: k, hash: sha256(k) }; };
+  const approveUrl = req => `${cfg.publicUrl || `${req.protocol}://${req.headers.host}`}/approve`;
+  app.post('/v1/onboarding/:id/activate', {
+    preHandler: [agentOnly, onboarding],
+    schema: { body: { type: ['object', 'null'], additionalProperties: false, properties: { slug: { type: 'string', pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 40 } } } },
+  }, async (req, reply) => {
+    const onb = req.onb;
+    if (onb.status !== 'submitted') return reply.code(409).send({ error: `it is ${onb.status}; only a sent form can be activated` });
+    const profile = { ...onb.profile, slug: req.body?.slug || onb.profile.slug, updatedAt: now().toISOString().slice(0, 10) };
+    if (registry[profile.slug]) return reply.code(409).send({ error: `a client called "${profile.slug}" already exists; choose another slug`, slug: profile.slug });
+    const problems = validateProfile(profile, { packIds: Object.keys(PACKS) });
+    if (problems.length) return reply.code(422).send({ error: problems.join('; ') });
+    const { key, hash } = issueKey(), at = now().toISOString();
+    // Claimed before the first await, so two activations can't take the same slug.
+    const c = registry[profile.slug] = { ...cfg.makeClient(profile.slug, apiEntry(profile)), ownerKeyHash: hash };
+    live[profile.slug] = await store.insert('clients', {
+      id: profile.slug, slug: profile.slug, name: profile.name, status: 'active', profile, owner_key_hash: hash,
+      onboarding_id: onb.id, created_at: at, history: [{ event: 'activated', at }],
+    });
+    clients[profile.slug] = clientContext(c, { cfg, store, fetchImpl, now });
+    await store.update('onboarding', onb.id, event(onb, 'activated', { status: 'imported', client: profile.slug }));
+    return reply.code(201).send({ client: summary(clients[profile.slug]), owner_key: key, approve_url: approveUrl(req) });
+  });
+  // A lost or leaked owner key: issue a new one; the old one stops working at once.
+  app.post(`${C}/owner-key`, { preHandler: [agentOnly, client] }, async (req, reply) => {
+    const c = registry[req.ctx.slug];
+    if (c.ownerKey) return reply.code(409).send({ error: `This owner's key is set in the server's environment (OWNER_KEY__${req.ctx.slug.toUpperCase().replace(/-/g, '_')}); change it there.` });
+    const { key, hash } = issueKey(), r = live[c.slug];
+    c.ownerKeyHash = hash;
+    live[c.slug] = await store.update('clients', r.id, { owner_key_hash: hash, history: [...r.history, { event: 'owner key replaced', at: now().toISOString() }] });
+    return { client: summary(req.ctx), owner_key: key, approve_url: approveUrl(req) };
+  });
+  // The profile a live client was activated with, for `team-api.mjs sync` (agent) and the owner's own reference.
+  app.get(`${C}/profile`, { preHandler: client }, async (req, reply) => {
+    const r = live[req.ctx.slug];
+    if (!r) return reply.code(404).send({ error: "this client's profile is in the repo (clients/<slug>/profile.json), not on the server" });
+    return { slug: r.slug, created_at: r.created_at, onboarding_id: r.onboarding_id, profile: r.profile };
   });
 
   return app;

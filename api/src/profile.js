@@ -53,3 +53,17 @@ export function rulesConfig(p) {
     products: [...new Set(p.products.flatMap(x => [x.name, x.category].filter(Boolean)))],
   };
 }
+
+// What the integrations API needs from a profile (no secrets): the entry build-clients.mjs writes to
+// api/clients.json, and what a client activated from the agency console is built from.
+export function apiEntry(p) {
+  return {
+    name: p.name,
+    rules: rulesConfig(p),
+    currency: p.budget?.currency || p.market?.currency || 'INR',
+    metaMonthlyCap: p.budget?.meta?.monthlyCap || 0,
+    holdPct: p.budget?.holdPct || 90,
+    meta: { adAccountId: (p.accounts?.meta?.adAccountId || '').replace(/^act_/, '') },
+    gbp: { accountId: p.accounts?.gbp?.accountId || '', locationId: p.accounts?.gbp?.locationId || '' },
+  };
+}
