@@ -4,7 +4,8 @@
   'use strict';
   const KEY = 'smat-agent-key';
   const $ = id => document.getElementById(id);
-  let key = '', tab = 'clients', dryRun = true, newUrl = '';
+  let key = '', tab = 'clients', dryRun = true, newUrl = '', me = null;
+  const isAdmin = () => me?.role === 'admin';
 
   const store = {
     get() { try { return sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ''; } catch { return ''; } },
@@ -54,7 +55,12 @@
   async function signIn(candidate, remember) {
     key = candidate;
     const who = await api('/v1/whoami');
-    if (who.role !== 'agent') { key = ''; throw new Error("That is a business owner's key. Owners use /approve; this console needs the agency's agent key."); }
+    if (who.role !== 'agent') { key = ''; throw new Error("That is a business owner's key. Owners use /approve; this console needs your staff key."); }
+    me = who.staff;
+    $('who').replaceChildren(el('b', { text: me.name }), ` · ${me.role}`);
+    $('who').hidden = false;
+    // Admin-only parts of the page; the API refuses them for editors either way.
+    document.querySelectorAll('[data-admin]').forEach(n => { n.hidden = !isAdmin(); });
     const health = await fetch('/health').then(r => r.json()).catch(() => ({}));
     dryRun = health.dryRun !== false;
     $('mode').textContent = dryRun ? 'dry run' : 'live';
@@ -64,7 +70,9 @@
     await load();
   }
   function signOut(message) {
-    key = ''; store.clear(); show(false);
+    key = ''; me = null; store.clear(); show(false);
+    $('who').hidden = true;
+    document.querySelectorAll('[data-admin]').forEach(n => { n.hidden = true; });
     $('keyError').textContent = message || '';
   }
 
@@ -99,7 +107,7 @@
         el('div', { class: 'foot' },
           c.live && !c.inRepo ? el('p', { class: 'meta', text: 'Bring it into the repo for the research and the Brand OS: node scripts/team-api.mjs sync, then /onboard --client ' + c.slug }) : null,
           c.ownerKey === 'issued'
-            ? el('button', { class: 'btn small', type: 'button', text: 'New owner key', onclick: () => rotate(c) })
+            ? (isAdmin() ? el('button', { class: 'btn small', type: 'button', text: 'New owner key', onclick: () => rotate(c) }) : el('p', { class: 'meta', text: 'Owner key: issued here (an admin can replace it)' }))
             : el('p', { class: 'meta', text: 'Owner key: set in the server environment' })));
     }));
     root.replaceChildren(el('div', { class: 'grid' }, ...cards));
@@ -119,7 +127,7 @@
       const [label, cls] = expired ? ['Expired', 'mute'] : STATUS[o.status] || [o.status, ''];
       const acts = el('td', {});
       if (o.status === 'submitted' || o.status === 'imported' || o.saved_at) acts.append(el('button', { class: 'btn small', type: 'button', text: 'View', onclick: () => view(o.id) }));
-      if (o.status === 'open' || o.status === 'submitted') acts.append(el('button', { class: 'btn small danger', type: 'button', text: 'Revoke', onclick: () => revoke(o) }));
+      if (isAdmin() && (o.status === 'open' || o.status === 'submitted')) acts.append(el('button', { class: 'btn small danger', type: 'button', text: 'Revoke', onclick: () => revoke(o) }));
       return el('tr', {},
         el('td', {}, el('b', { text: o.name || o.label || '(no name yet)' }), o.name && o.label && o.name !== o.label ? el('div', { class: 'meta', text: o.label }) : null),
         el('td', {}, tag(label, cls)),
@@ -177,7 +185,7 @@
           ...Object.entries(p.extra || {}).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : String(v)]),
         ];
         body.append(el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', { text: k }), el('dd', {}, typeof v === 'string' || typeof v === 'number' ? String(v) : v)])));
-        if (o.status === 'submitted') body.append(activateBlock(o, p));
+        if (o.status === 'submitted') body.append(isAdmin() ? activateBlock(o, p) : el('p', { class: 'sub', text: 'An admin can activate this as a client.' }));
         const cmd = `node scripts/team-api.mjs import ${o.id}\n/onboard --client ${p.slug}`;
         const dl = el('a', { class: 'btn small', text: 'Download profile.json', download: 'profile.json', href: URL.createObjectURL(new Blob([JSON.stringify(p, null, 2) + '\n'], { type: 'application/json' })) });
         body.append(
@@ -373,6 +381,77 @@
   $('pClose').addEventListener('click', () => $('editor').close());
   $('editor').addEventListener('close', () => { clearTimeout(checkTimer); editing = null; });
 
+  // ---------- Team and audit log (admins) ----------
+  async function loadTeam() {
+    const [{ staff }, { clients }] = await Promise.all([api('/v1/staff'), api('/v1/clients')]);
+    const sel = $('auditClient'), keep = sel.value;
+    sel.replaceChildren(el('option', { value: '', text: 'All activity' }), ...clients.map(c => el('option', { value: c.slug, text: c.name, selected: c.slug === keep })));
+    const rows = staff.map(s => {
+      const mine = me.type === 'staff' && me.id === s.id, active = s.status === 'active';
+      const role = active && !mine
+        ? el('select', { 'aria-label': `Role for ${s.name}`, onchange: e => changeRole(s, e.target.value, e.target) }, ...['editor', 'admin'].map(r => el('option', { value: r, text: r, selected: r === s.role })))
+        : document.createTextNode(s.role + (mine ? ' (you)' : ''));
+      const acts = el('td', {});
+      if (active) acts.append(el('button', { class: 'btn small', type: 'button', text: 'New key', onclick: () => newStaffKey(s) }));
+      if (active && !mine) acts.append(el('button', { class: 'btn small danger', type: 'button', text: 'Remove', onclick: () => removeStaff(s) }));
+      return el('tr', { class: active ? '' : 'removed' },
+        el('td', {}, el('b', { text: s.name }), s.email ? el('div', { class: 'meta', text: s.email }) : null),
+        el('td', {}, role), el('td', {}, active ? tag('Active', 'ok') : tag('Removed', 'mute')),
+        el('td', { class: 'mono', text: s.last_used_at ? ago(s.last_used_at) : 'never' }), acts);
+    });
+    $('staff').replaceChildren(staff.length ? el('div', { class: 'table-wrap' }, el('table', {},
+      el('thead', {}, el('tr', {}, ...['Person', 'Role', 'Status', 'Last used', ''].map(h => el('th', { text: h })))), el('tbody', {}, ...rows)))
+      : el('p', { class: 'empty', text: 'Nobody yet. Add yourself as the first admin, sign in with your own key, and stop using the agency key here.' }));
+    await loadAudit();
+  }
+  async function loadAudit() {
+    const c = $('auditClient').value;
+    const { audit } = await api('/v1/audit' + (c ? `?client=${encodeURIComponent(c)}` : ''));
+    $('audit').replaceChildren(audit.length ? el('div', { class: 'table-wrap' }, el('table', {},
+      el('thead', {}, el('tr', {}, ...['When', 'Who', 'What', 'Client'].map(h => el('th', { text: h })))),
+      el('tbody', {}, ...audit.map(r => el('tr', { class: 'audit-row' },
+        el('td', { class: 'mono', text: `${day(r.at)} ${new Date(r.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })}` }),
+        el('td', { text: r.actor?.name || '–' }), el('td', { text: r.detail ? `${r.action}: ${r.detail}` : r.action }), el('td', { class: 'mono', text: r.client || '' }))))))
+      : el('p', { class: 'empty', text: 'Nothing yet.' }));
+  }
+  $('auditClient').addEventListener('change', () => loadAudit().catch(fail));
+  // A staff key is shown once, like an owner key.
+  function showStaffKey(title, s, k) {
+    $('detailTitle').textContent = title;
+    $('detailBody').replaceChildren(el('div', { class: 'keypanel' },
+      el('p', { class: 'warnline', text: `This is ${s.name}'s key. It is shown once and can't be shown again. Give it to them only, directly; they sign in here with it. If it's lost, issue a new one.` }),
+      el('div', { class: 'linkbox' }, el('code', { text: k })),
+      el('div', { class: 'acts left' }, el('button', { class: 'btn small', type: 'button', text: 'Copy key', onclick: e => copy(k, e.currentTarget) }))));
+    $('detail').showModal();
+  }
+  $('staffForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('staffError').textContent = '';
+    const name = $('sName').value.trim(), email = $('sEmail').value.trim();
+    if (!name) { $('staffError').textContent = 'A name is needed.'; return; }
+    try {
+      const r = await api('/v1/staff', { method: 'POST', body: JSON.stringify({ name, role: $('sRole').value, ...(email ? { email } : {}) }) });
+      $('sName').value = ''; $('sEmail').value = '';
+      showStaffKey(`${r.staff.name} is added`, r.staff, r.key);
+      loadTeam().catch(fail);
+    } catch (err) { if (err.status === 401) return fail(err); $('staffError').textContent = err.message; }
+  });
+  async function changeRole(s, role, select) {
+    try { await api(`/v1/staff/${encodeURIComponent(s.id)}`, { method: 'POST', body: JSON.stringify({ role }) }); loadTeam().catch(fail); }
+    catch (e) { select.value = s.role; fail(e); }
+  }
+  function newStaffKey(s) {
+    ask(`New key for ${s.name}?`, `Their current key stops working at once. You'll see the new one once, to give to them.`, 'Issue new key', async () => {
+      try { const r = await api(`/v1/staff/${encodeURIComponent(s.id)}/key`, { method: 'POST' }); showStaffKey(`New key for ${s.name}`, r.staff, r.key); loadTeam().catch(fail); }
+      catch (e) { fail(e); }
+    });
+  }
+  function removeStaff(s) {
+    ask(`Remove ${s.name}?`, `Their key stops working at once. Their name stays in the audit log.`, 'Remove', async () => {
+      try { await api(`/v1/staff/${encodeURIComponent(s.id)}/remove`, { method: 'POST' }); loadTeam().catch(fail); } catch (e) { fail(e); }
+    });
+  }
+
   // ---------- Form preview ----------
   async function loadForm() {
     const { file, form } = await api('/v1/onboarding/form');
@@ -397,7 +476,7 @@
   // ---------- Tabs ----------
   async function load() {
     $('loadError').textContent = '';
-    try { await (tab === 'clients' ? loadClients() : tab === 'calendar' ? loadCalendar() : tab === 'onboarding' ? loadInvites() : loadForm()); }
+    try { await ({ clients: loadClients, calendar: loadCalendar, onboarding: loadInvites, form: loadForm, team: loadTeam }[tab])(); }
     catch (e) { fail(e); }
     if (tab !== 'onboarding') api('/v1/onboarding').then(r => { $('newCount').textContent = r.onboarding.filter(o => o.status === 'submitted').length || ''; }).catch(() => {});
   }

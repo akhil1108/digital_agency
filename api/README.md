@@ -45,7 +45,23 @@ at your own file: see [`forms/README.md`](forms/README.md).
 
 ## Agency console
 
-`https://<your-api>/admin` is the agency's screen: sign in with the agent key (`API_KEY`; an owner key is refused).
+`https://<your-api>/admin` is the agency's screen. Each person signs in with **their own staff key**; an owner key
+is refused.
+
+**Team accounts.** The first time, sign in with the agency key (`API_KEY`), open **Team**, add yourself as an
+admin, then sign in with the key it shows you (once) and use that from then on. Add everyone else the same way:
+
+- **Admins**: everything, including activating clients, issuing owner keys, revoking links and managing the team.
+- **Editors**: the day-to-day: the calendar, onboarding links, proposals. The API refuses them the admin actions,
+  and the console hides them.
+
+A staff key is stored only as a hash. **New key** replaces a lost one; **Remove** stops someone's key at once
+without touching anyone else's. Admins can't demote or remove themselves (ask another admin; the agency key
+always works). The **audit log** (Team tab, or `GET /v1/audit`) records who did what: posts, links, activations,
+owner keys, team changes, proposals, and owners' decisions. Each post's history names who made each change.
+
+Keep `API_KEY` for scripts and Claude Code's agents (`team-api.mjs`), and as the way back in; it shows as
+"Agency key" in the log.
 
 - **Clients**: every business, whether Meta and Google Business Profile are connected, and what is waiting for
   its owner. Read-only: only the owner approves, at `/approve`.
@@ -151,7 +167,8 @@ set the variables from `.env.example` as secrets, health check `GET /health`.
 
 ## Endpoints
 
-All `/v1` routes take `Authorization: Bearer <key>`. `C` is `/v1/clients/:client`.
+All `/v1` routes take `Authorization: Bearer <key>`. `C` is `/v1/clients/:client`. In the "Who" column, **agent**
+means the agency key or any staff key, and **admin** means the agency key or an admin's staff key.
 
 | Method | Path | Who | What |
 |---|---|---|---|
@@ -160,8 +177,12 @@ All `/v1` routes take `Authorization: Bearer <key>`. `C` is `/v1/clients/:client
 | GET | `/onboard` | anyone (with an invite link) | The onboarding form |
 | GET | `/admin` | anyone (signs in with the agent key) | The agency console |
 | GET | `/v1/onboarding/form` | agent | The live onboarding form and the file it came from |
-| POST | `/v1/onboarding/:id/activate` | agent | Make a sent form a client now (`{ "slug" }` optional); returns its owner key once |
-| POST | `C/owner-key` | agent | Replace an issued owner key; returns the new one once |
+| GET | `/v1/staff` | admin | The team (never their keys) |
+| POST | `/v1/staff` | admin | Add someone: `{ name, role: "admin" \| "editor", email? }`; returns their key once |
+| POST | `/v1/staff/:id`, `/key`, `/remove` | admin | Change role or name; issue a new key (once); remove (key stops) |
+| GET | `/v1/audit?client=&actor=&limit=` | admin | Who did what, newest first |
+| POST | `/v1/onboarding/:id/activate` | admin | Make a sent form a client now (`{ "slug" }` optional); returns its owner key once |
+| POST | `C/owner-key` | admin | Replace an issued owner key; returns the new one once |
 | POST | `C/check` | agent, owner | Run the client's voice gate on `{ "text" }` without saving anything |
 | GET | `C/posts?from=&to=&status=` | agent, owner | The calendar (dates in India time); owners don't see held or cancelled posts |
 | POST | `C/posts` | agent | Add a post: `{ channel, text, scheduled_for, dept?, product?, media?, note? }` |
