@@ -52,7 +52,7 @@ function buildClient(slug, c, env, metaApiVersion) {
   gbp.enabled = Boolean(gbp.clientId && gbp.clientSecret && gbp.refreshToken && gbp.accountId && gbp.locationId);
   return {
     slug, name: c.name || slug, ownerKey: env[`OWNER_KEY__${k}`] || '', ownerKeyHash: '',
-    rules: c.rules || {}, currency: c.currency || 'INR', metaMonthlyCap: +c.metaMonthlyCap || 0, holdPct: +c.holdPct || 90,
+    rules: c.rules || {}, channels: c.channels || [], currency: c.currency || 'INR', metaMonthlyCap: +c.metaMonthlyCap || 0, holdPct: +c.holdPct || 90,
     meta, gbp,
   };
 }

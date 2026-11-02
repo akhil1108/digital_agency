@@ -15,3 +15,6 @@ What the board's card says happens:
 2. **Metricool**: `publishing-social` schedules the posts against `clients/<slug>/brand-os/social/posting-schedule.md`
 
 Run the voice and budget gates from CLAUDE.md before anything goes out.
+
+Check the real calendar first: `node scripts/team-api.mjs --client <slug> calendar`. Put each new draft on it with
+`node scripts/team-api.mjs --client <slug> post '<json>'`; every one waits for the owner on `/approve`.

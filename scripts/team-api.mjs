@@ -10,6 +10,11 @@
 //   node scripts/team-api.mjs [--client <slug>] action <id>
 //   node scripts/team-api.mjs [--client <slug>] propose '<json>'    # or: propose - < proposal.json
 //
+// Content calendar (every post is voice-checked on save and waits for the owner):
+//   node scripts/team-api.mjs [--client <slug>] calendar [YYYY-MM-DD [YYYY-MM-DD]]   # this week, or a range
+//   node scripts/team-api.mjs [--client <slug>] post '<json>'       # {channel, text, scheduled_for, dept?, product?, media?, note?}
+//   node scripts/team-api.mjs [--client <slug>] published <post id> [url]   # after posting an approved item
+//
 // Onboarding (agency only):
 //   node scripts/team-api.mjs invite ["<label>"] [--days 14]         # a link for the business to fill the form
 //   node scripts/team-api.mjs onboarding                             # every invite and its status
@@ -28,6 +33,7 @@ import { join } from 'node:path';
 import { ROOT, loadClients, rulesConfig } from './clients.mjs';
 
 const USAGE = 'usage: team-api.mjs [--client <slug>] check <text> | clients | signals | board-data | actions [status] | action <id> | propose <json|->'
+  + ' | calendar [from [to]] | post <json|-> | published <id> [url]'
   + ' | invite [label] [--days N] | onboarding | submission <id> | import <id> [--force] | sync [--force]';
 
 loadDotEnv();
@@ -119,15 +125,24 @@ const routes = {
   'board-data': () => call('GET', `${base}/board-data?fresh=true`),
   actions: () => call('GET', `${base}/actions` + (arg ? `?status=${encodeURIComponent(arg)}` : '')),
   action: () => arg ? call('GET', `${base}/actions/${encodeURIComponent(arg)}`) : fail(USAGE),
-  propose: () => {
-    if (!arg) fail(USAGE);
-    let body;
-    try { body = JSON.parse(arg === '-' ? readFileSync(0, 'utf8') : arg); } catch (e) { fail(`proposal is not valid JSON: ${e.message}`); }
-    return call('POST', `${base}/actions`, body);
+  propose: () => call('POST', `${base}/actions`, json('proposal')),
+  calendar: () => {
+    // Default: this week, Monday to Sunday, India time.
+    const ist = new Date(Date.now() + 5.5 * 3600e3), mon = new Date(ist); mon.setUTCDate(ist.getUTCDate() - ((ist.getUTCDay() + 6) % 7));
+    const from = rest[0] || mon.toISOString().slice(0, 10);
+    const to = rest[1] || new Date(Date.parse(from) + 6 * 864e5).toISOString().slice(0, 10);
+    return call('GET', `${base}/posts?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
   },
+  post: () => call('POST', `${base}/posts`, json('post')),
+  published: () => rest[0] ? call('POST', `${base}/posts/${encodeURIComponent(rest[0])}/published`, rest[1] ? { url: rest[1] } : {}) : fail(USAGE),
 };
 if (!routes[cmd]) fail(USAGE);
 console.log(JSON.stringify(await routes[cmd](), null, 2));
+
+function json(what) {
+  if (!arg) fail(USAGE);
+  try { return JSON.parse(arg === '-' ? readFileSync(0, 'utf8') : arg); } catch (e) { fail(`${what} is not valid JSON: ${e.message}`); }
+}
 
 // The client this run is for: --client, or the only one there is.
 function pick(list, errors) {

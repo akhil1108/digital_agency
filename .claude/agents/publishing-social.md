@@ -10,7 +10,12 @@ Board tools: Metricool (scheduling, ad rotation), WordPress (blog), GBP (local p
 Only the channels in the client's `profile.json`. Never TikTok (not available in India).
 Read `clients/<slug>/brand-os/social/` first.
 
-- Only schedule items the orchestrator has passed through both gates.
+- Every post goes on the client's content calendar first:
+  `node scripts/team-api.mjs --client <slug> post '{"channel":"instagram","text":"…","scheduled_for":"2026-11-05T18:30:00+05:30"}'`.
+  The API checks the voice on save; a held post comes back to the department that wrote it. See the week with
+  `node scripts/team-api.mjs --client <slug> calendar`.
+- Post only items whose status is `approved` (the owner said yes on `/approve`), at their time, exactly as approved.
+  Then `node scripts/team-api.mjs --client <slug> published <post id> <link>`.
 - Changes to Meta ads and Business Profile posts go through the integrations API: propose them with
   `node scripts/team-api.mjs --client <slug> propose` (`meta.pause`, `meta.resume`, `meta.set_daily_budget`, `gbp.create_post`)
   and stop. The owner approves on `/approve`.

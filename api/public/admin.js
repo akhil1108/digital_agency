@@ -259,6 +259,120 @@
     d.showModal();
   }
 
+  // ---------- Calendar ----------
+  // Weeks run Monday to Sunday, India time. Dates are handled as YYYY-MM-DD strings in IST so a browser in
+  // another timezone still shows the client's days.
+  const IST = 5.5 * 3600e3;
+  const istDay = d => new Date(d.getTime() + IST).toISOString().slice(0, 10);
+  const addDays = (ymd, n) => new Date(Date.parse(ymd + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const monday = ymd => { const w = new Date(ymd + 'T00:00:00Z').getUTCDay(); return addDays(ymd, -((w + 6) % 7)); };
+  const istTime = iso => new Date(Date.parse(iso) + IST).toISOString().slice(11, 16);
+  const POST_STATUS = {
+    held: ['Held: rewrite', 'bad'], awaiting_owner: ['Waiting for the owner', 'warn'], approved: ['Approved', 'ok'],
+    rejected: ['Sent back by the owner', 'bad'], published: ['Published', 'ok'], cancelled: ['Off the calendar', 'mute'],
+  };
+  const DEPTS = ['content-engine', 'creative-studio', 'publishing-social', 'search-visibility', 'market-radar', 'reviews-reputation', 'leads-conversations', 'results-roi'];
+  let cal = { clients: [], slug: '', week: monday(istDay(new Date())), posts: [] }, editing = null, checkTimer = null;
+  const calClient = () => cal.clients.find(c => c.slug === cal.slug);
+
+  async function loadCalendar() {
+    // Re-read every time: a client activated on the Onboarding tab shows up here without a reload.
+    cal.clients = (await api('/v1/clients')).clients;
+    if (!cal.clients.some(c => c.slug === cal.slug)) cal.slug = cal.clients[0]?.slug || '';
+    $('calClient').replaceChildren(...cal.clients.map(c => el('option', { value: c.slug, text: c.name, selected: c.slug === cal.slug })));
+    if (!cal.slug) { $('week').replaceChildren(el('p', { class: 'empty', text: 'No clients yet: activate one on the Onboarding tab.' })); $('newPost').disabled = true; return; }
+    $('newPost').disabled = false;
+    const to = addDays(cal.week, 6);
+    $('weekLabel').textContent = `${day(cal.week + 'T12:00:00Z')} – ${day(to + 'T12:00:00Z')}`;
+    cal.posts = (await api(`/v1/clients/${encodeURIComponent(cal.slug)}/posts?from=${cal.week}&to=${to}`)).posts;
+    const counts = {};
+    cal.posts.forEach(p => { counts[p.status] = (counts[p.status] || 0) + 1; });
+    $('legend').replaceChildren(...Object.entries(POST_STATUS).filter(([s]) => counts[s]).map(([s, [l, c]]) => tag(`${counts[s]} ${l.toLowerCase()}`, c)));
+    const today = istDay(new Date());
+    $('week').replaceChildren(...Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(cal.week, i), mine = cal.posts.filter(p => istDay(new Date(p.scheduled_for)) === d);
+      const label = new Date(d + 'T12:00:00Z').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', timeZone: 'UTC' });
+      return el('div', { class: 'day' + (d === today ? ' today' : '') },
+        el('h4', {}, label, mine.length ? el('span', { text: String(mine.length) }) : null),
+        ...mine.map(p => el('button', { type: 'button', class: `post s-${p.status}`, title: POST_STATUS[p.status]?.[0], onclick: () => openEditor(p) },
+          el('b', { text: `${istTime(p.scheduled_for)} · ${p.channel}` }), el('span', { text: p.text }))),
+        el('button', { type: 'button', class: 'add', text: '+ post', onclick: () => openEditor(null, d) }));
+    }));
+  }
+  $('calClient').addEventListener('change', e => { cal.slug = e.target.value; loadCalendar().catch(fail); });
+  $('prevWeek').addEventListener('click', () => { cal.week = addDays(cal.week, -7); loadCalendar().catch(fail); });
+  $('nextWeek').addEventListener('click', () => { cal.week = addDays(cal.week, 7); loadCalendar().catch(fail); });
+  $('thisWeek').addEventListener('click', () => { cal.week = monday(istDay(new Date())); loadCalendar().catch(fail); });
+  $('newPost').addEventListener('click', () => openEditor(null, istDay(new Date())));
+
+  function openEditor(p, dayStr) {
+    editing = p;
+    const c = calClient(), channels = c.channels?.length ? c.channels : ['instagram', 'facebook', 'google-business-profile'];
+    const final = p && ['published', 'cancelled'].includes(p.status);
+    $('editorTitle').textContent = p ? `${c.name} · post` : `New post for ${c.name}`;
+    $('pChannel').replaceChildren(...[...new Set([...channels, ...(p ? [p.channel] : [])])].map(ch => el('option', { value: ch, text: ch })));
+    $('pDept').replaceChildren(el('option', { value: '', text: '–' }), ...DEPTS.map(d => el('option', { value: d, text: d })));
+    $('pChannel').value = p?.channel || channels[0];
+    $('pDate').value = p ? istDay(new Date(p.scheduled_for)) : dayStr;
+    $('pTime').value = p ? istTime(p.scheduled_for) : '18:30';
+    $('pText').value = p?.text || '';
+    $('pDept').value = p?.dept || '';
+    $('pProduct').value = p?.product || '';
+    $('pMedia').value = p?.media || '';
+    $('pNote').value = ''; $('pUrl').value = ''; $('pError').textContent = '';
+    const [label, cls] = p ? POST_STATUS[p.status] || [p.status, ''] : ['New', 'mute'];
+    $('editorStatus').replaceChildren(...[tag(label, cls), p?.owner_note ? el('span', { class: 'meta', text: `Owner: “${p.owner_note}”` }) : null, p?.url ? link(p.url, 'live post') : null].filter(Boolean));
+    $('pHistory').replaceChildren(...(p?.history || []).map(h => el('li', { text: `${day(h.at)} ${new Date(h.at).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' })} · ${h.event}${h.note ? ` · “${h.note}”` : ''}` })));
+    document.querySelectorAll('#postForm input, #postForm select, #postForm textarea').forEach(i => { i.disabled = final; });
+    $('pSave').hidden = final;
+    $('pSave').textContent = p ? (p.status === 'approved' ? 'Save (asks the owner again)' : 'Save') : 'Save and send to the owner';
+    $('pCancel').hidden = !p || final;
+    $('pPublished').hidden = !p || p.status !== 'approved';
+    $('pubRow').hidden = !p || p.status !== 'approved';
+    showVoice(p?.voice || null);
+    $('editor').showModal();
+  }
+  function showVoice(v) {
+    const box = $('pVoice');
+    if (!v) { box.replaceChildren(); return; }
+    const parts = [v.pass ? tag('Sounds like the brand', 'ok') : tag('Held by the voice gate', 'bad')];
+    if (v.promise) parts.push(tag(`Reads like a promise: ${(v.promises || []).join(', ')}`, 'warn'));
+    if (!v.pass) parts.push(el('ul', {}, ...v.fails.map(f => el('li', { text: f }))));
+    box.replaceChildren(...parts);
+  }
+  // The same gate the server runs on save, as you type.
+  $('pText').addEventListener('input', () => {
+    clearTimeout(checkTimer);
+    const text = $('pText').value.trim();
+    if (!text) return showVoice(null);
+    checkTimer = setTimeout(async () => {
+      try { showVoice((await api(`/v1/clients/${encodeURIComponent(cal.slug)}/check`, { method: 'POST', body: JSON.stringify({ text }) })).voice); } catch {}
+    }, 400);
+  });
+  async function postAction(path, body) {
+    $('pError').textContent = '';
+    try {
+      await api(`/v1/clients/${encodeURIComponent(cal.slug)}/posts${path}`, { method: 'POST', body: JSON.stringify(body) });
+      $('editor').close();
+      loadCalendar().catch(fail);
+    } catch (e) { if (e.status === 401) { $('editor').close(); return fail(e); } $('pError').textContent = e.message; }
+  }
+  $('postForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = $('pText').value.trim(), date = $('pDate').value, time = $('pTime').value;
+    if (!text || !date || !time) { $('pError').textContent = 'Channel, date, time and the post are needed.'; return; }
+    const body = { channel: $('pChannel').value, text, scheduled_for: `${date}T${time}:00+05:30` };
+    for (const [k, id] of [['dept', 'pDept'], ['product', 'pProduct'], ['media', 'pMedia'], ['note', 'pNote']]) { const v = $(id).value.trim(); if (v) body[k] = v; }
+    postAction(editing ? `/${encodeURIComponent(editing.id)}` : '', body);
+  });
+  $('pCancel').addEventListener('click', () => postAction(`/${encodeURIComponent(editing.id)}/cancel`, $('pNote').value.trim() ? { note: $('pNote').value.trim() } : {}));
+  $('pPublished').addEventListener('click', () => {
+    const url = $('pUrl').value.trim();
+    postAction(`/${encodeURIComponent(editing.id)}/published`, url ? { url } : {});
+  });
+  $('pClose').addEventListener('click', () => $('editor').close());
+  $('editor').addEventListener('close', () => { clearTimeout(checkTimer); editing = null; });
+
   // ---------- Form preview ----------
   async function loadForm() {
     const { file, form } = await api('/v1/onboarding/form');
@@ -283,7 +397,7 @@
   // ---------- Tabs ----------
   async function load() {
     $('loadError').textContent = '';
-    try { await (tab === 'clients' ? loadClients() : tab === 'onboarding' ? loadInvites() : loadForm()); }
+    try { await (tab === 'clients' ? loadClients() : tab === 'calendar' ? loadCalendar() : tab === 'onboarding' ? loadInvites() : loadForm()); }
     catch (e) { fail(e); }
     if (tab !== 'onboarding') api('/v1/onboarding').then(r => { $('newCount').textContent = r.onboarding.filter(o => o.status === 'submitted').length || ''; }).catch(() => {});
   }

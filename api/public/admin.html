@@ -17,6 +17,7 @@
   </div>
   <nav class="tabs" id="tabs" role="tablist" hidden>
     <button role="tab" data-tab="clients" aria-selected="true">Clients</button>
+    <button role="tab" data-tab="calendar">Calendar</button>
     <button role="tab" data-tab="onboarding">Onboarding <span class="count" id="newCount"></span></button>
     <button role="tab" data-tab="form">Form</button>
   </nav>
@@ -38,6 +39,22 @@
     <div class="head"><h1>Clients <span class="count" id="clientCount"></span></h1><button class="btn small" data-refresh>Refresh</button></div>
     <p class="sub">Every business this team runs. Changes to a platform wait for that business's owner, who approves them at <code>/approve</code>; nobody here can.</p>
     <div id="clients"></div>
+  </section>
+
+  <section data-panel="calendar" hidden>
+    <div class="head"><h1>Calendar</h1><button class="btn small primary" type="button" id="newPost">New post</button></div>
+    <div class="calbar">
+      <select id="calClient" aria-label="Client"></select>
+      <div class="weeknav">
+        <button class="btn small" type="button" id="prevWeek" aria-label="Previous week">‹</button>
+        <span id="weekLabel"></span>
+        <button class="btn small" type="button" id="nextWeek" aria-label="Next week">›</button>
+        <button class="btn small" type="button" id="thisWeek">This week</button>
+      </div>
+    </div>
+    <p class="sub">Every post is checked against the client's voice when it's saved. Posts that pass wait for the owner on <code>/approve</code>; posts that don't are held here for a rewrite. Times are India time.</p>
+    <div class="legend" id="legend"></div>
+    <div class="week" id="week"></div>
   </section>
 
   <section data-panel="onboarding" hidden>
@@ -76,6 +93,40 @@
     <h2 id="detailTitle"></h2>
     <div id="detailBody"></div>
     <div class="acts"><button class="btn" value="close">Close</button></div>
+  </form>
+</dialog>
+<dialog id="editor">
+  <form id="postForm" novalidate>
+    <h2 id="editorTitle"></h2>
+    <div class="status-line" id="editorStatus"></div>
+    <div class="row3">
+      <div><label for="pChannel">Channel</label><select id="pChannel" required></select></div>
+      <div><label for="pDate">Date</label><input id="pDate" type="date" required></div>
+      <div><label for="pTime">Time (IST)</label><input id="pTime" type="time" required value="18:30"></div>
+    </div>
+    <label for="pText">Post</label>
+    <textarea id="pText" rows="6" maxlength="3000" required></textarea>
+    <div class="voice" id="pVoice" aria-live="polite"></div>
+    <div class="row3">
+      <div><label for="pDept">Department</label><select id="pDept"></select></div>
+      <div><label for="pProduct">Product (optional)</label><input id="pProduct" maxlength="120"></div>
+      <div><label for="pMedia">Visual (optional)</label><input id="pMedia" maxlength="500" placeholder="e.g. carousel, 3 photos"></div>
+    </div>
+    <label for="pNote">Note for the history (optional)</label>
+    <input id="pNote" maxlength="1000">
+    <div class="pubrow" id="pubRow" hidden>
+      <label for="pUrl">Link to the live post (optional)</label>
+      <input id="pUrl" type="url" placeholder="https://">
+    </div>
+    <ul class="history" id="pHistory"></ul>
+    <p class="error" id="pError" role="alert"></p>
+    <div class="acts">
+      <button class="btn danger" type="button" id="pCancel">Take off calendar</button>
+      <button class="btn" type="button" id="pPublished">Mark published</button>
+      <span class="grow"></span>
+      <button class="btn" type="button" id="pClose">Close</button>
+      <button class="btn primary" type="submit" id="pSave">Save</button>
+    </div>
   </form>
 </dialog>
 <dialog id="confirm">

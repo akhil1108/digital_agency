@@ -59,6 +59,7 @@ export function rulesConfig(p) {
 export function apiEntry(p) {
   return {
     name: p.name,
+    channels: p.channels || [],
     rules: rulesConfig(p),
     currency: p.budget?.currency || p.market?.currency || 'INR',
     metaMonthlyCap: p.budget?.meta?.monthlyCap || 0,

@@ -36,8 +36,11 @@ Collects → Scores → Briefs → Drafts → Schedules → Approves
 2. **Scores**: decide whether the event is worth acting on (60+ acts).
 3. **Briefs**: write a brief and hand it to the department that owns the work.
 4. **Drafts**: the department drafts, from the client's Brand OS. The orchestrator never does the work itself.
-5. **Schedules**: Publishing & Social places the item on the client's calendar.
-6. **Approves**: run the two gates below; then propose it for the owner.
+5. **Schedules**: the department puts the post on the client's content calendar:
+   `node scripts/team-api.mjs --client <slug> post '{"channel","text","scheduled_for"}'`. The API runs the voice gate
+   on save: a post that fails is held for a rewrite; one that passes waits for the owner on `/approve`.
+6. **Approves**: run the two gates below; then the owner approves it (posts on the calendar, platform changes
+   with `propose`). Publishing & Social posts only approved items, then marks them `published`.
 
 ## The two gates on every item
 
