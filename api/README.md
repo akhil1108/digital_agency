@@ -105,6 +105,19 @@ Every post goes on the client's calendar first, from the console or from the age
 Any edit runs the gate again and sends the post back to the owner, even after approval. The API never posts by
 itself: only an approved post can be marked published.
 
+## The owner's home
+
+`/approve` is each business owner's home. After signing in with their owner key they see, for their business only:
+
+- **Tiles**: what's waiting for them, posts this week, Meta spend against their monthly cap, and their Google rating
+  (with low reviews that have no reply).
+- **Needs your OK**: posts to approve, then changes to their accounts (below).
+- **This week**: every post planned Monday to Sunday (India time) and where it stands.
+- **Ads this month**: spend with a meter against the cap and the hold line, leads, cost per lead, active campaigns.
+- **Reviews**: the latest five, with whether each has a reply.
+
+It all comes from one call, `GET C/home`; a platform that isn't connected or is failing shows in its own panel.
+
 ## Approve from your phone
 
 Each business owner opens `https://<your-api>/approve` and pastes their **owner key** once (tick "Remember on this device" on your own
@@ -183,6 +196,7 @@ means the agency key or any staff key, and **admin** means the agency key or an 
 | GET | `/v1/audit?client=&actor=&limit=` | admin | Who did what, newest first |
 | POST | `/v1/onboarding/:id/activate` | admin | Make a sent form a client now (`{ "slug" }` optional); returns its owner key once |
 | POST | `C/owner-key` | admin | Replace an issued owner key; returns the new one once |
+| GET | `C/home` | agent, owner | The owner's home: waiting items, this week's posts, ads against the cap, reviews |
 | POST | `C/check` | agent, owner | Run the client's voice gate on `{ "text" }` without saving anything |
 | GET | `C/posts?from=&to=&status=` | agent, owner | The calendar (dates in India time); owners don't see held or cancelled posts |
 | POST | `C/posts` | agent | Add a post: `{ channel, text, scheduled_for, dept?, product?, media?, note? }` |

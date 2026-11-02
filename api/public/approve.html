@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>Owner Approvals</title>
+<title>Owner Home</title>
 <link rel="stylesheet" href="/approve.css">
 <script src="/approve.js" defer></script>
 </head>
 <body>
 <header>
   <div class="bar">
-    <div class="brand"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5L13.5 2z"/></svg>Owner approvals</div>
+    <div class="brand"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5L13.5 2z"/></svg>Owner home</div>
     <span class="client" id="clientName" hidden></span>
     <span class="pill" id="mode" hidden></span>
     <button class="btn small" id="signOut" hidden>Sign out</button>
@@ -32,6 +32,7 @@
 
   <section id="app" hidden>
     <div class="banner" id="dryBanner" hidden><b>Dry run is on.</b> Approving records the change but sends nothing to Meta or Google.</div>
+    <div class="tiles" id="tiles"></div>
     <div class="head">
       <h1>Needs your OK <span class="count" id="pendingCount"></span></h1>
       <button class="btn small" id="refresh">Refresh</button>
@@ -40,8 +41,12 @@
     <div id="posts"></div>
     <h2>Changes to your accounts</h2>
     <div id="pending"></div>
-    <h2>Coming up</h2>
-    <div id="upcoming"></div>
+    <h2>This week</h2>
+    <div id="week"></div>
+    <h2>Ads this month</h2>
+    <div id="ads"></div>
+    <h2>Reviews</h2>
+    <div id="reviews"></div>
     <h2>Recent decisions</h2>
     <div id="recent"></div>
   </section>

@@ -43,7 +43,6 @@
 
   const C = () => `/v1/clients/${encodeURIComponent(client.slug)}`;
   const ist = iso => { try { return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch { return iso; } };
-  const isoDay = d => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10); // the date in India
   const CHANNEL = { instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', whatsapp: 'WhatsApp', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', pinterest: 'Pinterest', sharechat: 'ShareChat', moj: 'Moj', 'google-business-profile': 'Google Business Profile', 'website-blog': 'Website / blog', email: 'Email' };
 
   // Posts from the content calendar: the exact text, where and when, and any promise the voice gate spotted.
@@ -100,17 +99,84 @@
     d.showModal();
   }
 
+  // ---------- Home: tiles, this week, ads, reviews ----------
+  const money = (n, cur) => { try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency: cur || 'INR', maximumFractionDigits: 0 }).format(n); } catch { return `${cur || ''} ${Math.round(n)}`; } };
+  const stars = n => '★'.repeat(n || 0) + '☆'.repeat(5 - (n || 0));
+  const n = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  const tile = (k, v, s, warn) => { const t = el('div', 'tile'); t.append(el('div', 'k', k), el('div', 'v' + (warn ? ' warn' : ''), v), el('div', 's', s)); return t; };
+  const POST_LABEL = { awaiting_owner: ['Waiting for you', 'warn'], approved: ['Approved', 'ok'], published: ['Posted', 'ok'], rejected: ['Sent back', ''] };
+
+  function renderHome(h) {
+    const waiting = h.waiting.posts + h.waiting.changes, a = h.ads, r = h.reviews;
+    $('tiles').replaceChildren(
+      tile('Waiting for you', String(waiting), waiting ? `${n(h.waiting.posts, 'post', 'posts')} · ${n(h.waiting.changes, 'change', 'changes')}` : 'All caught up', waiting > 0),
+      tile('Posts this week', String(h.posts.total), `${h.posts.published} posted · ${h.posts.approved} approved`),
+      !a.connected ? tile('Meta ads', '–', 'Not connected') : a.error ? tile('Meta ads', '!', "Couldn't load", true)
+        : tile('Meta ads this month', money(a.spend, a.currency), a.cap ? `${Math.round(a.pct * 100)}% of ${money(a.cap, a.currency)}` : 'No cap set', a.cap && a.pct * 100 >= a.holdPct),
+      !r.connected ? tile('Google reviews', '–', 'Not connected') : r.error ? tile('Google reviews', '!', "Couldn't load", true)
+        : tile('Google rating', r.average ? `${r.average.toFixed(1)} ★` : '–', r.unanswered_low ? `${n(r.unanswered_low, 'low review', 'low reviews')} without a reply` : n(r.count, 'recent review', 'recent reviews'), r.unanswered_low > 0));
+
+    // This week's posts, in order.
+    const week = $('week');
+    week.replaceChildren();
+    if (!h.posts.list.length) week.append(el('p', 'empty', 'Nothing planned for this week yet.'));
+    else {
+      const list = el('div', 'row-list');
+      for (const p of h.posts.list) {
+        const row = el('div', 'r'), what = el('div', 'what'), [label, cls] = POST_LABEL[p.status] || [p.status, ''];
+        what.append(el('small', '', CHANNEL[p.channel] || p.channel), document.createTextNode(p.text.length > 160 ? p.text.slice(0, 157) + '…' : p.text));
+        row.append(el('div', 'when', ist(p.scheduled_for)), what, el('span', `tag ${cls}`, label));
+        list.append(row);
+      }
+      week.append(list);
+    }
+
+    // Ads this month against the cap.
+    const ads = $('ads');
+    ads.replaceChildren();
+    if (!a.connected) ads.append(el('p', 'empty', 'Meta ads are not connected for your business yet. Ask the team.'));
+    else if (a.error) ads.append(el('p', 'error', `Couldn't load Meta: ${a.error}`));
+    else {
+      const card = el('div', 'card');
+      card.append(el('div', 'summary', `${money(a.spend, a.currency)} spent this month`));
+      if (a.cap) {
+        const m = el('div', 'meter'), fill = el('i', a.pct * 100 >= 100 ? 'bad' : a.pct * 100 >= a.holdPct ? 'warn' : ''), line = el('b');
+        fill.style.width = `${Math.min(100, a.pct * 100)}%`;
+        line.style.left = `${a.holdPct}%`;
+        line.title = `New spend waits for you from ${a.holdPct}%`;
+        m.append(fill, line);
+        card.append(m, el('p', 'meta', `${Math.round(a.pct * 100)}% of your ${money(a.cap, a.currency)} monthly cap. From ${a.holdPct}%, every new spend waits for you.`));
+      } else card.append(el('p', 'meta', 'No monthly cap is set, so every spend change waits for you.'));
+      const dl = el('dl', 'facts');
+      for (const [k, v] of [['Leads', String(a.leads)], ['Cost per lead', a.cpl ? money(a.cpl, a.currency) : '–'], ['Active campaigns', String(a.active)]]) dl.append(el('dt', '', k), el('dd', '', v));
+      card.append(dl);
+      ads.append(card);
+    }
+
+    // Latest reviews; a low one without a reply is flagged.
+    const rv = $('reviews');
+    rv.replaceChildren();
+    if (!r.connected) rv.append(el('p', 'empty', 'Google Business Profile is not connected for your business yet. Ask the team.'));
+    else if (r.error) rv.append(el('p', 'error', `Couldn't load reviews: ${r.error}`));
+    else if (!r.latest.length) rv.append(el('p', 'empty', 'No reviews yet.'));
+    else for (const x of r.latest) {
+      const card = el('article', 'card review'), top = el('div', 'top');
+      top.append(el('span', 'stars', stars(x.stars)), x.replied ? el('span', 'tag ok', 'Replied') : el('span', `tag ${x.stars <= 3 ? 'warn' : ''}`, 'No reply yet'));
+      card.append(top, el('div', 'who', `${x.reviewer}${x.created ? ' · ' + ist(x.created) : ''}`));
+      if (x.comment) card.append(el('p', 'text', x.comment));
+      rv.append(card);
+    }
+  }
+
   async function load() {
     $('loadError').textContent = '';
     try {
-      const today = new Date(), later = new Date(today.getTime() + 14 * 864e5);
-      const [health, all, waiting, soon] = await Promise.all([
-        fetch('/health').then(r => r.json()), api(`${C()}/actions`),
-        api(`${C()}/posts?status=awaiting_owner`), api(`${C()}/posts?from=${isoDay(today)}&to=${isoDay(later)}`),
+      const [health, all, waiting, home] = await Promise.all([
+        fetch('/health').then(r => r.json()), api(`${C()}/actions`), api(`${C()}/posts?status=awaiting_owner`), api(`${C()}/home`),
       ]);
       renderPosts($('posts'), waiting.posts, true, 'No posts waiting.');
       $('postCount').textContent = waiting.posts.length || '';
-      renderPosts($('upcoming'), soon.posts.filter(p => p.status === 'approved' || p.status === 'published'), false, 'Nothing approved for the next two weeks yet.');
+      renderHome(home);
       dryRun = health.dryRun;
       $('dryBanner').hidden = !dryRun;
       const mode = $('mode');
