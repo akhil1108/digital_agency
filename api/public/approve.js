@@ -41,10 +41,76 @@
     await load();
   }
 
+  const C = () => `/v1/clients/${encodeURIComponent(client.slug)}`;
+  const ist = iso => { try { return new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch { return iso; } };
+  const isoDay = d => new Date(d.getTime() + 5.5 * 3600e3).toISOString().slice(0, 10); // the date in India
+  const CHANNEL = { instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', whatsapp: 'WhatsApp', youtube: 'YouTube', linkedin: 'LinkedIn', x: 'X', pinterest: 'Pinterest', sharechat: 'ShareChat', moj: 'Moj', 'google-business-profile': 'Google Business Profile', 'website-blog': 'Website / blog', email: 'Email' };
+
+  // Posts from the content calendar: the exact text, where and when, and any promise the voice gate spotted.
+  function renderPosts(root, posts, decidable, emptyText) {
+    root.replaceChildren();
+    if (!posts.length) { root.append(el('p', 'empty', emptyText)); return; }
+    for (const p of posts) {
+      const card = el('article', 'card');
+      const top = el('div', 'top');
+      top.append(el('span', 'tag', CHANNEL[p.channel] || p.channel), el('span', 'tag ' + (p.status === 'approved' ? 'ok' : p.status === 'published' ? 'ok' : 'warn'), p.status === 'approved' ? 'Approved' : p.status === 'published' ? 'Posted' : 'Waiting'));
+      card.append(top, el('div', 'summary', ist(p.scheduled_for)), el('p', 'text', p.text));
+      if (p.media) card.append(el('p', 'meta', `Visual: ${p.media}`));
+      if (p.voice?.promise) {
+        const ul = el('ul', 'checks');
+        ul.append(el('li', 'warn', `Reads like a promise (${(p.voice.promises || []).join(', ')}): check it's true before approving.`));
+        card.append(ul);
+      }
+      if (p.owner_note) card.append(el('p', 'meta', `Your note: “${p.owner_note}”`));
+      if (p.url) card.append(el('p', 'meta', `Posted: ${p.url}`));
+      if (decidable) {
+        const acts = el('div', 'acts');
+        const reject = el('button', 'btn danger', 'Not this'), approve = el('button', 'btn primary', 'Approve');
+        reject.type = approve.type = 'button';
+        reject.onclick = () => decidePost(p, 'reject');
+        approve.onclick = () => decidePost(p, 'approve');
+        acts.append(reject, approve);
+        card.append(acts);
+      }
+      root.append(card);
+    }
+  }
+  function decidePost(p, verb) {
+    if (busy) return;
+    const d = $('confirm');
+    $('confirmTitle').textContent = verb === 'approve' ? 'Approve this post?' : "Send this post back?";
+    $('confirmBody').textContent = verb === 'approve'
+      ? `It goes out on ${CHANNEL[p.channel] || p.channel}, ${ist(p.scheduled_for)}, exactly as written. The team posts it; nothing is posted before this.`
+      : 'The team will see your note and rewrite it. It comes back to you before anything is posted.';
+    $('confirmOk').textContent = verb === 'approve' ? 'Approve' : 'Send back';
+    $('confirmNote').value = '';
+    d.onclose = async () => {
+      if (d.returnValue !== 'ok') return;
+      busy = true;
+      try {
+        const note = $('confirmNote').value.trim();
+        await api(`${C()}/posts/${encodeURIComponent(p.id)}/${verb}`, { method: 'POST', body: JSON.stringify(note ? { note } : {}) });
+      } catch (e) {
+        if (e.status === 401) return signOut('Your key was not accepted. Sign in again.');
+        $('loadError').textContent = e.message;
+      } finally { busy = false; }
+      load();
+    };
+    d.returnValue = '';
+    d.showModal();
+  }
+
   async function load() {
     $('loadError').textContent = '';
     try {
-      const [health, all] = await Promise.all([fetch('/health').then(r => r.json()), api(`/v1/clients/${encodeURIComponent(client.slug)}/actions`)]);
+      const today = new Date(), later = new Date(today.getTime() + 14 * 864e5);
+      const [health, all, waiting, soon] = await Promise.all([
+        fetch('/health').then(r => r.json()), api(`${C()}/actions`),
+        api(`${C()}/posts?status=awaiting_owner`), api(`${C()}/posts?from=${isoDay(today)}&to=${isoDay(later)}`),
+      ]);
+      renderPosts($('posts'), waiting.posts, true, 'No posts waiting.');
+      $('postCount').textContent = waiting.posts.length || '';
+      renderPosts($('upcoming'), soon.posts.filter(p => p.status === 'approved' || p.status === 'published'), false, 'Nothing approved for the next two weeks yet.');
       dryRun = health.dryRun;
       $('dryBanner').hidden = !dryRun;
       const mode = $('mode');
@@ -52,8 +118,8 @@
       mode.textContent = dryRun ? 'dry run' : 'live';
       mode.className = 'pill ' + (dryRun ? 'dry' : 'live');
       const pending = all.actions.filter(a => a.status === 'pending');
-      $('pendingCount').textContent = pending.length || '';
-      render($('pending'), pending, true, 'Nothing waiting for you.');
+      $('pendingCount').textContent = (pending.length + waiting.posts.length) || '';
+      render($('pending'), pending, true, 'No changes waiting.');
       render($('recent'), all.actions.filter(a => a.status !== 'pending').slice(0, 15), false, 'No decisions yet.');
     } catch (e) {
       if (e.status === 401) return signOut('Your key was not accepted. Sign in again.');

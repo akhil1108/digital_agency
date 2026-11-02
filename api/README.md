@@ -52,6 +52,10 @@ at your own file: see [`forms/README.md`](forms/README.md).
 - **Onboarding**: create a link (copy it, or share it on WhatsApp), see who has started, sent or been imported,
   revoke a link, and open a submission to read it, **activate it as a client**, copy the import commands or
   download its `profile.json`.
+- **Calendar**: each client's week (Monday to Sunday, India time). Add or edit a post (channel from the
+  client's own channels, date, time, text, department, product, visual); the voice gate runs as you type and
+  again on save. Colours show the status: held by the voice gate, waiting for the owner, approved, sent back,
+  published. Mark an approved post published with its link once it's out.
 - **Form**: the live onboarding form, section by section, with each question's type and where its answer is saved.
 
 **Activating a client** needs no import and no redeploy: the business becomes a client at once, with its voice
@@ -68,10 +72,27 @@ the repo's profile settings win on the next deploy, and the issued owner key kee
 The agent key reads every client, so only sign in on the agency's own devices ("Remember" keeps it in that
 browser; otherwise it is gone when the tab closes).
 
+## Content calendar
+
+Every post goes on the client's calendar first, from the console or from the agents
+(`node scripts/team-api.mjs --client <slug> post '<json>'`). The client's voice gate runs when it's saved:
+
+| Status | Means |
+|---|---|
+| `held` | Failed the voice gate. The team rewrites it; the owner never sees it. |
+| `awaiting_owner` | Passed. Waits for the owner on `/approve`, with any promise (price, timeline, result) flagged. |
+| `approved` | The owner said yes. Publishing & Social posts it at its time, exactly as approved. |
+| `rejected` | The owner sent it back with a note. Editing it sends it to them again. |
+| `published` | Posted; the team records the link. Final. |
+| `cancelled` | Taken off the calendar. |
+
+Any edit runs the gate again and sends the post back to the owner, even after approval. The API never posts by
+itself: only an approved post can be marked published.
+
 ## Approve from your phone
 
 Each business owner opens `https://<your-api>/approve` and pastes their **owner key** once (tick "Remember on this device" on your own
-phone), and gets their business's queue: each proposed change with what it does, why, the checks (budget, promise
+phone), and gets their business's queue: the posts waiting for them, then each proposed change with what it does, why, the checks (budget, promise
 flags) and the exact text for review replies and posts. Approve or Reject asks you to confirm and says
 plainly whether it will change your live account or, in dry run, only record it.
 
@@ -141,6 +162,12 @@ All `/v1` routes take `Authorization: Bearer <key>`. `C` is `/v1/clients/:client
 | GET | `/v1/onboarding/form` | agent | The live onboarding form and the file it came from |
 | POST | `/v1/onboarding/:id/activate` | agent | Make a sent form a client now (`{ "slug" }` optional); returns its owner key once |
 | POST | `C/owner-key` | agent | Replace an issued owner key; returns the new one once |
+| POST | `C/check` | agent, owner | Run the client's voice gate on `{ "text" }` without saving anything |
+| GET | `C/posts?from=&to=&status=` | agent, owner | The calendar (dates in India time); owners don't see held or cancelled posts |
+| POST | `C/posts` | agent | Add a post: `{ channel, text, scheduled_for, dept?, product?, media?, note? }` |
+| POST | `C/posts/:id` | agent | Edit a post (the gate runs again; it goes back to the owner) |
+| POST | `C/posts/:id/cancel`, `/published` | agent | Take it off the calendar; mark an approved post published (`{ "url" }`) |
+| POST | `C/posts/:id/approve`, `/reject` | that client's owner | Decide on a post (`{ "note" }`) |
 | GET | `C/profile` | agent, owner | The profile a live client was activated with (for `sync`) |
 | GET, POST | `/onboard/api` | invite token | The form and saved answers; save a draft, or `{ "submit": true }` to send |
 | POST | `/v1/onboarding/invites` | agent | New invite link (`{ "label", "days" }`, 1–60 days) |

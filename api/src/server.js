@@ -16,6 +16,7 @@ import { createActions, ActionError, ACTION_TYPES } from './actions.js';
 import { rulesFor, PACKS } from './voice.js';
 import { loadForm, submissionToProfile, DEFAULT_FORM } from './form.js';
 import { apiEntry, validateProfile } from './profile.js';
+import { registerPosts } from './posts.js';
 import { UpstreamError } from './http.js';
 
 const CACHE_MS = 5 * 60 * 1000;
@@ -111,6 +112,7 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
     req.ctx = c;
   };
   const ownerOnly = async (req, reply) => { if (req.role !== 'owner') return reply.code(403).send({ error: "only the client's owner key can approve or reject" }); };
+  const agentOnly = async (req, reply) => { if (req.role !== 'agent') return reply.code(403).send({ error: "only the agency's agent key can do this" }); };
   const need = platform => async (req, reply) => { if (!req.ctx[platform]) return reply.code(503).send({ error: `${platform} is not configured for ${req.ctx.name}` }); };
 
   app.setErrorHandler((err, req, reply) => {
@@ -130,7 +132,7 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   app.get('/health', async () => ({ ok: true, dryRun: cfg.dryRun, clients: Object.keys(clients).length }));
 
   const summary = c => ({
-    slug: c.slug, name: c.name, platforms: { meta: Boolean(c.meta), gbp: Boolean(c.gbp) },
+    slug: c.slug, name: c.name, platforms: { meta: Boolean(c.meta), gbp: Boolean(c.gbp) }, channels: c.cfg.channels || [],
     // live: activated from the console (not in the repo yet, or both); ownerKey: where the owner's key comes from.
     live: Boolean(live[c.slug]), inRepo: Boolean(cfg.clients[c.slug]), ownerKey: registry[c.slug].ownerKey ? 'environment' : 'issued',
   });
@@ -178,7 +180,6 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   // ---------- Onboarding ----------
   // The agency (agent key) creates an invite link; the business fills the form at /onboard with that link
   // alone. The token is in the link's #fragment, so it never reaches server logs; only its hash is stored.
-  const agentOnly = async (req, reply) => { if (req.role !== 'agent') return reply.code(403).send({ error: "only the agency's agent key can do this" }); };
   const listed = ({ token_hash, answers, profile, ...r }) => ({ ...r, name: profile?.name || answers?.name || null });
   const full = ({ token_hash, ...r }) => r;
   const event = (r, ev, extra = {}) => ({ ...extra, history: [...r.history, { event: ev, at: now().toISOString() }] });
@@ -240,6 +241,8 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
     }
     return formState(await store.update('onboarding', req.onb.id, event(req.onb, 'submitted', { answers, profile, status: 'submitted', saved_at: at, submitted_at: at })));
   });
+
+  registerPosts(app, { C, store, now, client, agentOnly, ownerOnly });
 
   // ---------- Live clients ----------
   // Activating a sent form makes the business a client right away: no import, no redeploy. Its owner key is
