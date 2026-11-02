@@ -81,3 +81,10 @@ h3.section { margin-top: 22px; }
 .history { list-style: none; padding: 0; margin: 14px 0 0; font: 12px var(--mono); color: var(--muted); display: grid; gap: 2px; }
 .acts .grow { flex: 1; }
 #editor .acts { flex-wrap: wrap; }
+.who { font-size: 13.5px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 32vw; }
+.who b { color: var(--ink); font-weight: 600; }
+#staffForm select, #auditClient { width: 100%; padding: 11px 13px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: 15px var(--sans); }
+#auditClient { width: auto; min-width: 220px; padding: 8px 12px; font-size: 14px; margin-bottom: 10px; }
+td select { padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); font: 13.5px var(--sans); }
+tr.removed td { color: var(--muted); }
+.audit-row td:first-child { white-space: nowrap; }

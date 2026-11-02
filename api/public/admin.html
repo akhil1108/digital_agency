@@ -12,6 +12,7 @@
 <header>
   <div class="bar">
     <div class="brand"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 2 4 13.5h6.5L9.5 22 20 9.5h-6.5L13.5 2z"/></svg>Agency console</div>
+    <span class="who" id="who" hidden></span>
     <span class="pill" id="mode" hidden></span>
     <button class="btn small" id="signOut" hidden>Sign out</button>
   </div>
@@ -20,14 +21,15 @@
     <button role="tab" data-tab="calendar">Calendar</button>
     <button role="tab" data-tab="onboarding">Onboarding <span class="count" id="newCount"></span></button>
     <button role="tab" data-tab="form">Form</button>
+    <button role="tab" data-tab="team" data-admin hidden>Team</button>
   </nav>
 </header>
 <main>
   <section id="signIn" hidden>
     <h1>Sign in</h1>
-    <p class="sub">Paste the agency's agent key (the <code>API_KEY</code> on this server). It reads every client and creates onboarding links; it can't approve anything. Business owners sign in at <a href="/approve">/approve</a> instead.</p>
+    <p class="sub">Paste your own staff key (it starts with <code>stf_</code>; an admin gives it to you), or the agency key (<code>API_KEY</code>) to set up the first admin. Neither can approve anything for a business: owners do that at <a href="/approve">/approve</a>.</p>
     <form id="keyForm">
-      <label for="key">Agent key</label>
+      <label for="key">Your key</label>
       <input id="key" type="password" autocomplete="current-password" spellcheck="false" required minlength="24">
       <label class="check"><input type="checkbox" id="remember"> Remember on this device</label>
       <p class="error" id="keyError" role="alert"></p>
@@ -83,6 +85,25 @@
     <div class="head"><h1>Onboarding form</h1></div>
     <p class="sub" id="formSource"></p>
     <div id="formPreview"></div>
+  </section>
+
+  <section data-panel="team" hidden>
+    <div class="head"><h1>Team</h1><button class="btn small" data-refresh>Refresh</button></div>
+    <p class="sub">One key per person, so you can see who did what and remove someone without changing anyone else's key. <b>Admins</b> also activate clients, issue owner keys, revoke links and manage the team; <b>editors</b> do the calendar, onboarding links and proposals.</p>
+    <form class="card invite" id="staffForm">
+      <h3>Add someone</h3>
+      <div class="row3">
+        <div><label for="sName">Name</label><input id="sName" maxlength="80" required></div>
+        <div><label for="sEmail">Email (optional)</label><input id="sEmail" type="email" maxlength="200"></div>
+        <div><label for="sRole">Role</label><select id="sRole"><option value="editor">Editor</option><option value="admin">Admin</option></select></div>
+      </div>
+      <p class="error" id="staffError" role="alert"></p>
+      <button class="btn primary" type="submit">Add and show their key</button>
+    </form>
+    <div id="staff"></div>
+    <h2>Audit log</h2>
+    <div class="calbar"><select id="auditClient" aria-label="Filter by client"></select></div>
+    <div id="audit"></div>
   </section>
 
   <p class="error" id="loadError" role="alert"></p>

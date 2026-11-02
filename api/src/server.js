@@ -17,6 +17,7 @@ import { rulesFor, PACKS } from './voice.js';
 import { loadForm, submissionToProfile, DEFAULT_FORM } from './form.js';
 import { apiEntry, validateProfile } from './profile.js';
 import { registerPosts } from './posts.js';
+import { registerStaff, staffAuth } from './staff.js';
 import { UpstreamError } from './http.js';
 
 const CACHE_MS = 5 * 60 * 1000;
@@ -95,15 +96,23 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   // Bearer <owner key> is that client's owner (read, propose, approve and reject, that client only): either
   // OWNER_KEY__SLUG from the environment, or a key issued by the agency console, checked against its hash.
   const same = (a, b) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
+  // Bearer <staff key> is one person at the agency (see staff.js): the agent role, plus a name and a role
+  // (admin or editor) for permissions and the audit log. API_KEY itself acts as an admin.
+  // req.actor says who did something, for histories and the audit log.
+  const team = await staffAuth(store, now);
   app.addHook('onRequest', async (req, reply) => {
     if (!req.url.startsWith('/v1/')) return;
     const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
     const h = token && sha256(token);
     const owner = token && Object.values(registry).find(c => c.ownerKey ? same(token, c.ownerKey) : c.ownerKeyHash && same(h, c.ownerKeyHash));
-    if (owner) { req.role = 'owner'; req.client = owner.slug; }
-    else if (token && same(token, cfg.apiKey)) req.role = 'agent';
+    const person = token && !owner && team.find(h);
+    if (owner) { req.role = 'owner'; req.client = owner.slug; req.actor = { type: 'owner', id: owner.slug, name: `${owner.name} (owner)`, role: 'owner' }; }
+    else if (person) { req.role = 'agent'; req.actor = { type: 'staff', id: person.id, name: person.name, role: person.role }; team.touch(person); }
+    else if (token && same(token, cfg.apiKey)) { req.role = 'agent'; req.actor = { type: 'agency', id: 'agency-key', name: 'Agency key', role: 'admin' }; }
     else return reply.code(401).send({ error: 'missing or invalid API key' });
   });
+  // Who did what, for the audit log (agency side: staff and the agency key; owners' decisions too).
+  const audit = (req, action, extra = {}) => store.insert('audit', { id: `aud_${randomUUID()}`, at: now().toISOString(), actor: req.actor, action, ...extra });
   const visible = req => Object.values(clients).filter(c => req.role === 'agent' || c.slug === req.client);
   // Resolve :client; an owner can only reach their own. Unknown and forbidden look the same, so slugs don't leak.
   const client = async (req, reply) => {
@@ -113,6 +122,11 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   };
   const ownerOnly = async (req, reply) => { if (req.role !== 'owner') return reply.code(403).send({ error: "only the client's owner key can approve or reject" }); };
   const agentOnly = async (req, reply) => { if (req.role !== 'agent') return reply.code(403).send({ error: "only the agency's agent key can do this" }); };
+  // Activating clients, owner keys, revoking links and managing staff: admins and the agency key only.
+  const adminOnly = async (req, reply) => {
+    if (req.role !== 'agent') return reply.code(403).send({ error: "only the agency's agent key can do this" });
+    if (req.actor.role !== 'admin') return reply.code(403).send({ error: 'only an agency admin can do this' });
+  };
   const need = platform => async (req, reply) => { if (!req.ctx[platform]) return reply.code(503).send({ error: `${platform} is not configured for ${req.ctx.name}` }); };
 
   app.setErrorHandler((err, req, reply) => {
@@ -136,7 +150,7 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
     // live: activated from the console (not in the repo yet, or both); ownerKey: where the owner's key comes from.
     live: Boolean(live[c.slug]), inRepo: Boolean(cfg.clients[c.slug]), ownerKey: registry[c.slug].ownerKey ? 'environment' : 'issued',
   });
-  app.get('/v1/whoami', async req => ({ role: req.role, client: req.client || null, clients: visible(req).map(summary) }));
+  app.get('/v1/whoami', async req => ({ role: req.role, client: req.client || null, clients: visible(req).map(summary), ...(req.role === 'agent' ? { staff: req.actor } : {}) }));
   app.get('/v1/clients', async req => ({ clients: visible(req).map(summary) }));
 
   const C = '/v1/clients/:client';
@@ -172,10 +186,19 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
     schema: { body: { type: 'object', required: ['type', 'reason'], additionalProperties: false, properties: {
       type: { type: 'string' }, target: { type: 'string' }, params: { type: 'object' }, reason: { type: 'string', maxLength: 1000 }, signal_id: { type: 'string', maxLength: 200 },
     } } },
-  }, async (req, reply) => reply.code(201).send(await req.ctx.actions.propose(req.body, req.role)));
+  }, async (req, reply) => {
+    const a = await req.ctx.actions.propose(req.body, req.role);
+    await audit(req, 'proposed a change', { client: req.ctx.slug, target: a.id, detail: a.summary });
+    return reply.code(201).send(a);
+  });
   const noteBody = { schema: { body: { type: ['object', 'null'], additionalProperties: false, properties: { note: { type: 'string', maxLength: 1000 } } } } };
-  app.post(`${C}/actions/:id/approve`, { preHandler: [client, ownerOnly, action], ...noteBody }, async req => req.ctx.actions.approve(req.params.id, req.body?.note));
-  app.post(`${C}/actions/:id/reject`, { preHandler: [client, ownerOnly, action], ...noteBody }, async req => req.ctx.actions.reject(req.params.id, req.body?.note));
+  const ownerDecides = verb => async req => {
+    const a = await req.ctx.actions[verb](req.params.id, req.body?.note);
+    await audit(req, verb === 'approve' ? 'approved a change' : 'rejected a change', { client: req.ctx.slug, target: a.id, detail: a.summary });
+    return a;
+  };
+  app.post(`${C}/actions/:id/approve`, { preHandler: [client, ownerOnly, action], ...noteBody }, ownerDecides('approve'));
+  app.post(`${C}/actions/:id/reject`, { preHandler: [client, ownerOnly, action], ...noteBody }, ownerDecides('reject'));
 
   // ---------- Onboarding ----------
   // The agency (agent key) creates an invite link; the business fills the form at /onboard with that link
@@ -195,6 +218,7 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
       answers: null, profile: null, saved_at: null, submitted_at: null, history: [{ event: 'invited', at: at.toISOString() }],
     });
     const base = cfg.publicUrl || `${req.protocol}://${req.headers.host}`;
+    await audit(req, 'created an onboarding link', { target: rec.id, detail: rec.label });
     return reply.code(201).send({ ...listed(rec), url: `${base}/onboard#${token}` });
   });
   // The live form as the business sees it, for the agency console's preview.
@@ -210,10 +234,13 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   // team-api.mjs import marks it once the profile is written; the form is read-only after that.
   app.post('/v1/onboarding/:id/imported', { preHandler: [agentOnly, onboarding] }, async (req, reply) => {
     if (req.onb.status !== 'submitted') return reply.code(409).send({ error: `it is ${req.onb.status}, not submitted` });
+    await audit(req, 'imported an onboarding form', { target: req.onb.id, detail: req.onb.profile?.name });
     return full(await store.update('onboarding', req.onb.id, event(req.onb, 'imported', { status: 'imported' })));
   });
-  app.post('/v1/onboarding/:id/revoke', { preHandler: [agentOnly, onboarding] }, async req =>
-    full(await store.update('onboarding', req.onb.id, event(req.onb, 'revoked', { status: 'revoked' }))));
+  app.post('/v1/onboarding/:id/revoke', { preHandler: [adminOnly, onboarding] }, async req => {
+    await audit(req, 'revoked an onboarding link', { target: req.onb.id, detail: req.onb.profile?.name || req.onb.label });
+    return full(await store.update('onboarding', req.onb.id, event(req.onb, 'revoked', { status: 'revoked' })));
+  });
 
   // The business's side: the invite token is its only credential.
   const invite = async (req, reply) => {
@@ -242,7 +269,17 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
     return formState(await store.update('onboarding', req.onb.id, event(req.onb, 'submitted', { answers, profile, status: 'submitted', saved_at: at, submitted_at: at })));
   });
 
-  registerPosts(app, { C, store, now, client, agentOnly, ownerOnly });
+  registerPosts(app, { C, store, now, client, agentOnly, ownerOnly, audit });
+  registerStaff(app, { store, now, team, adminOnly, audit });
+  app.get('/v1/audit', {
+    preHandler: adminOnly,
+    schema: { querystring: { type: 'object', additionalProperties: false, properties: { client: { type: 'string', maxLength: 40 }, actor: { type: 'string', maxLength: 80 }, limit: { type: 'integer', minimum: 1, maximum: 1000 } } } },
+  }, async req => {
+    const { client: c, actor, limit = 200 } = req.query;
+    const rows = (await store.list('audit')).filter(r => (!c || r.client === c) && (!actor || r.actor?.id === actor));
+    // Newest first; entries from the same moment keep the order they happened in, newest first too.
+    return { audit: rows.reverse().sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit) };
+  });
 
   // ---------- Live clients ----------
   // Activating a sent form makes the business a client right away: no import, no redeploy. Its owner key is
@@ -251,7 +288,7 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   const issueKey = () => { const k = `own_${randomBytes(32).toString('base64url')}`; return { key: k, hash: sha256(k) }; };
   const approveUrl = req => `${cfg.publicUrl || `${req.protocol}://${req.headers.host}`}/approve`;
   app.post('/v1/onboarding/:id/activate', {
-    preHandler: [agentOnly, onboarding],
+    preHandler: [adminOnly, onboarding],
     schema: { body: { type: ['object', 'null'], additionalProperties: false, properties: { slug: { type: 'string', pattern: '^[a-z0-9]+(-[a-z0-9]+)*$', maxLength: 40 } } } },
   }, async (req, reply) => {
     const onb = req.onb;
@@ -269,15 +306,17 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
     });
     clients[profile.slug] = clientContext(c, { cfg, store, fetchImpl, now });
     await store.update('onboarding', onb.id, event(onb, 'activated', { status: 'imported', client: profile.slug }));
+    await audit(req, 'activated a client and issued its owner key', { client: profile.slug, target: onb.id, detail: profile.name });
     return reply.code(201).send({ client: summary(clients[profile.slug]), owner_key: key, approve_url: approveUrl(req) });
   });
   // A lost or leaked owner key: issue a new one; the old one stops working at once.
-  app.post(`${C}/owner-key`, { preHandler: [agentOnly, client] }, async (req, reply) => {
+  app.post(`${C}/owner-key`, { preHandler: [adminOnly, client] }, async (req, reply) => {
     const c = registry[req.ctx.slug];
     if (c.ownerKey) return reply.code(409).send({ error: `This owner's key is set in the server's environment (OWNER_KEY__${req.ctx.slug.toUpperCase().replace(/-/g, '_')}); change it there.` });
     const { key, hash } = issueKey(), r = live[c.slug];
     c.ownerKeyHash = hash;
-    live[c.slug] = await store.update('clients', r.id, { owner_key_hash: hash, history: [...r.history, { event: 'owner key replaced', at: now().toISOString() }] });
+    live[c.slug] = await store.update('clients', r.id, { owner_key_hash: hash, history: [...r.history, { event: 'owner key replaced', at: now().toISOString(), by: req.actor.name }] });
+    await audit(req, 'issued a new owner key', { client: c.slug, detail: c.name });
     return { client: summary(req.ctx), owner_key: key, approve_url: approveUrl(req) };
   });
   // The profile a live client was activated with, for `team-api.mjs sync` (agent) and the owner's own reference.

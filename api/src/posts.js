@@ -27,7 +27,7 @@ const fields = {
   note: { type: 'string', maxLength: 1000 },
 };
 
-export function registerPosts(app, { C, store, now, client, agentOnly, ownerOnly }) {
+export function registerPosts(app, { C, store, now, client, agentOnly, ownerOnly, audit }) {
   const at = () => now().toISOString();
   const bad = (reply, error) => reply.code(400).send({ error });
 
@@ -77,8 +77,9 @@ export function registerPosts(app, { C, store, now, client, agentOnly, ownerOnly
     const post = await store.insert('posts', {
       id: `post_${randomUUID()}`, client: req.ctx.slug, ...b, scheduled_for: new Date(b.scheduled_for).toISOString(),
       status: g.status, voice: g.voice, owner_note: null, url: null, created_at: t, updated_at: t,
-      history: [{ event: g.status === 'held' ? 'held by the voice gate' : 'sent to the owner', at: t, ...(note ? { note } : {}) }],
+      history: [{ event: g.status === 'held' ? 'held by the voice gate' : 'sent to the owner', at: t, by: req.actor.name, ...(note ? { note } : {}) }],
     });
+    await audit(req, `added a post on ${b.channel} (${g.status === 'held' ? 'held by the voice gate' : 'sent to the owner'})`, { client: req.ctx.slug, target: post.id });
     return reply.code(201).send(post);
   });
 
@@ -87,7 +88,13 @@ export function registerPosts(app, { C, store, now, client, agentOnly, ownerOnly
     if (!p || p.client !== req.ctx.slug || (req.role === 'owner' && ['held', 'cancelled'].includes(p.status))) return reply.code(404).send({ error: 'no such post' });
     req.post = p;
   };
-  const move = (p, patch, event, note) => ({ ...patch, updated_at: at(), history: [...p.history, { event, at: at(), ...(note ? { note } : {}) }] });
+  // Every change records who made it, in the post's history and in the audit log.
+  const move = async (req, patch, event, note) => {
+    const p = req.post;
+    const out = await store.update('posts', p.id, { ...patch, updated_at: at(), history: [...p.history, { event, at: at(), by: req.actor.name, ...(note ? { note } : {}) }] });
+    await audit(req, `post: ${event}`, { client: req.ctx.slug, target: p.id });
+    return out;
+  };
 
   app.get(`${C}/posts/:id`, { preHandler: [client, post] }, async req => view(req, req.post));
 
@@ -104,12 +111,12 @@ export function registerPosts(app, { C, store, now, client, agentOnly, ownerOnly
     if (b.scheduled_for) b.scheduled_for = new Date(b.scheduled_for).toISOString();
     const g = gate(req.ctx, b.text ?? p.text);
     const ev = g.status === 'held' ? 'edited; held by the voice gate' : p.status === 'approved' ? 'edited after approval; sent to the owner again' : 'edited; sent to the owner';
-    return store.update('posts', p.id, move(p, { ...b, status: g.status, voice: g.voice, owner_note: null }, ev, note));
+    return move(req, { ...b, status: g.status, voice: g.voice, owner_note: null }, ev, note);
   });
 
   app.post(`${C}/posts/:id/cancel`, { preHandler: [agentOnly, client, post] }, async (req, reply) => {
     if (['published', 'cancelled'].includes(req.post.status)) return reply.code(409).send({ error: `it is already ${req.post.status}` });
-    return store.update('posts', req.post.id, move(req.post, { status: 'cancelled' }, 'cancelled', req.body?.note));
+    return move(req, { status: 'cancelled' }, 'cancelled', req.body?.note);
   });
 
   app.post(`${C}/posts/:id/published`, {
@@ -117,13 +124,13 @@ export function registerPosts(app, { C, store, now, client, agentOnly, ownerOnly
     schema: { body: { type: ['object', 'null'], additionalProperties: false, properties: { url: { type: 'string', pattern: '^https?://\\S+$', maxLength: 500 }, note: fields.note } } },
   }, async (req, reply) => {
     if (req.post.status !== 'approved') return reply.code(409).send({ error: `only an approved post can be marked published (it is ${req.post.status})` });
-    return store.update('posts', req.post.id, move(req.post, { status: 'published', url: req.body?.url || null }, 'published', req.body?.note));
+    return move(req, { status: 'published', url: req.body?.url || null }, 'published', req.body?.note);
   });
 
   const decide = (status, ev) => async (req, reply) => {
     if (req.post.status !== 'awaiting_owner') return reply.code(409).send({ error: `it is ${req.post.status}, not waiting for you` });
     const note = req.body?.note || null;
-    return view(req, await store.update('posts', req.post.id, move(req.post, { status, owner_note: note }, ev, note)));
+    return view(req, await move(req, { status, owner_note: note }, ev, note));
   };
   const noteBody = { schema: { body: { type: ['object', 'null'], additionalProperties: false, properties: { note: fields.note } } } };
   app.post(`${C}/posts/:id/approve`, { preHandler: [client, ownerOnly, post], ...noteBody }, decide('approved', 'approved by the owner'));
