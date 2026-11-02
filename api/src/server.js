@@ -17,6 +17,7 @@ import { rulesFor, PACKS } from './voice.js';
 import { loadForm, submissionToProfile, DEFAULT_FORM } from './form.js';
 import { apiEntry, validateProfile } from './profile.js';
 import { registerPosts } from './posts.js';
+import { registerHome } from './home.js';
 import { registerStaff, staffAuth } from './staff.js';
 import { UpstreamError } from './http.js';
 
@@ -270,6 +271,7 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   });
 
   registerPosts(app, { C, store, now, client, agentOnly, ownerOnly, audit });
+  registerHome(app, { C, store, now, client });
   registerStaff(app, { store, now, team, adminOnly, audit });
   app.get('/v1/audit', {
     preHandler: adminOnly,
