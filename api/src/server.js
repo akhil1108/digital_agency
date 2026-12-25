@@ -90,7 +90,20 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   const formFile = cfg.onboardingForm || DEFAULT_FORM;
   const form = loadForm({ file: formFile, packs: PACKS });
 
-  const app = Fastify({ logger: logger && { redact: ['req.headers.authorization'] }, bodyLimit: 64 * 1024 });
+  const app = Fastify({ logger: logger && { redact: ['req.headers.authorization'] }, bodyLimit: 64 * 1024, trustProxy: cfg.trustProxy });
+  // Failed sign-ins and bad invite links, counted per address: 20 in 15 minutes and that address waits.
+  // Keys are long random strings, so this is extra protection and keeps logs quiet, not the main defence.
+  const failures = new Map(), WINDOW = 15 * 60 * 1000, LIMIT = 20;
+  const blocked = ip => { const f = failures.get(ip); return f && now() - f.since < WINDOW && f.count >= LIMIT; };
+  const failed = ip => {
+    const f = failures.get(ip), t = now();
+    if (!f || t - f.since >= WINDOW) failures.set(ip, { since: t, count: 1 }); else f.count++;
+    if (failures.size > 10000) for (const [k, v] of failures) if (t - v.since >= WINDOW) failures.delete(k);
+  };
+  app.addHook('onRequest', async (req, reply) => {
+    if ((req.url.startsWith('/v1/') || req.url.startsWith('/onboard/api')) && blocked(req.ip)) return reply.code(429).send({ error: 'Too many failed attempts. Try again in 15 minutes.' });
+  });
+  app.addHook('onResponse', async (req, reply) => { if (reply.statusCode === 401) failed(req.ip); });
   await app.register(cors, { origin: cfg.corsOrigins.length ? cfg.corsOrigins : false, allowedHeaders: ['Authorization', 'Content-Type'], methods: ['GET', 'POST'] });
 
   // Auth: Bearer <API_KEY> is the agency's agent role (read + propose, every client).
@@ -273,6 +286,11 @@ export async function buildApp({ cfg = loadConfig(), fetchImpl = fetch, store, l
   registerPosts(app, { C, store, now, client, agentOnly, ownerOnly, audit });
   registerHome(app, { C, store, now, client });
   registerStaff(app, { store, now, team, adminOnly, audit });
+  // Everything the server stores, for `team-api.mjs backup`. It holds key hashes and clients' data: keep it safe.
+  app.get('/v1/backup', { preHandler: adminOnly }, async req => {
+    await audit(req, 'downloaded a backup');
+    return { kind: 'smat-backup', version: 1, at: now().toISOString(), collections: await store.dump() };
+  });
   app.get('/v1/audit', {
     preHandler: adminOnly,
     schema: { querystring: { type: 'object', additionalProperties: false, properties: { client: { type: 'string', maxLength: 40 }, actor: { type: 'string', maxLength: 80 }, limit: { type: 'integer', minimum: 1, maximum: 1000 } } } },

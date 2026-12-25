@@ -8,6 +8,8 @@ primary_region = "bom"
 [env]
   DATA_DIR = "/data"
   PORT = "8080"
+  # Fly's proxy sets X-Forwarded-For; failed sign-ins are then limited per real client address.
+  TRUST_PROXY = "true"
 
 [mounts]
   source = "smat_data"

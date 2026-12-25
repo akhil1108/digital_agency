@@ -29,6 +29,8 @@ export function loadConfig(env = process.env, { clients } = {}) {
     publicUrl: (env.PUBLIC_URL || '').replace(/\/+$/, ''),
     // Your own onboarding form definition; the default is forms/onboarding.json (see forms/README.md).
     onboardingForm: env.ONBOARDING_FORM || '',
+    // Behind a proxy that sets X-Forwarded-For (Fly.io does), so failed sign-ins are counted per real client address.
+    trustProxy: env.TRUST_PROXY === 'true',
     clients: {},
   };
 
