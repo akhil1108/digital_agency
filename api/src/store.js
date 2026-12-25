@@ -1,7 +1,7 @@
 // Durable JSON-file store for proposed actions and the audit log. One file per collection,
 // written atomically (temp file + rename). Point DATA_DIR at a persistent volume in the cloud.
 
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 
@@ -34,6 +34,12 @@ export async function openStore(dataDir) {
     async list(name) { return [...(await load(name))]; },
     async get(name, id) { return (await load(name)).find(r => r.id === id) || null; },
     async insert(name, record) { (await load(name)).push(record); await persist(name); return record; },
+    // Every collection, for backups: { name: rows }. Waits for pending writes so the copy is consistent.
+    async dump() {
+      await chain;
+      const names = (await readdir(dataDir)).filter(f => /^[a-z][a-z0-9_-]*\.json$/.test(f)).map(f => f.slice(0, -5));
+      return Object.fromEntries(await Promise.all(names.map(async n => [n, [...(await load(n))]])));
+    },
     async update(name, id, patch) {
       const rows = await load(name), i = rows.findIndex(r => r.id === id);
       if (i < 0) return null;
@@ -42,4 +48,14 @@ export async function openStore(dataDir) {
       return rows[i];
     },
   };
+}
+
+// Writes a backup (from dump) into an empty data directory, for a restore while the server is stopped.
+export async function restoreInto(dataDir, collections) {
+  await mkdir(dataDir, { recursive: true });
+  if ((await readdir(dataDir)).some(f => f.endsWith('.json'))) throw new Error(`${dataDir} already holds data; restore into an empty directory`);
+  for (const [name, rows] of Object.entries(collections)) {
+    if (!/^[a-z][a-z0-9_-]*$/.test(name) || !Array.isArray(rows)) throw new Error(`not a backup: bad collection "${name}"`);
+    await writeFile(join(dataDir, `${name}.json`), JSON.stringify(rows, null, 2));
+  }
 }

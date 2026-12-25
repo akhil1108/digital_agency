@@ -6,3 +6,4 @@ board/data/live.js
 # Generated from clients/*/profile.json by scripts/build-clients.mjs.
 board/data/clients.js
 api/clients.json
+backups/

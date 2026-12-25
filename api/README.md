@@ -160,6 +160,9 @@ to start if any is missing, short, or repeated. Give each owner key to that busi
 
 ## Deploy
 
+The full step-by-step, with the smoke test, first admin, backups and the go-live check, is in
+[`DEPLOY.md`](DEPLOY.md). In short:
+
 The image is plain Node (`Dockerfile`). Run `node scripts/build-clients.mjs` first: the image includes
 `api/clients.json`, so redeploy after onboarding a client or editing a profile. Approved and proposed actions are stored in `DATA_DIR`, so the host
 needs a persistent disk and a single instance.
@@ -194,6 +197,7 @@ means the agency key or any staff key, and **admin** means the agency key or an 
 | POST | `/v1/staff` | admin | Add someone: `{ name, role: "admin" \| "editor", email? }`; returns their key once |
 | POST | `/v1/staff/:id`, `/key`, `/remove` | admin | Change role or name; issue a new key (once); remove (key stops) |
 | GET | `/v1/audit?client=&actor=&limit=` | admin | Who did what, newest first |
+| GET | `/v1/backup` | admin | Everything the server stores, for `team-api.mjs backup` (holds clients' data and key hashes) |
 | POST | `/v1/onboarding/:id/activate` | admin | Make a sent form a client now (`{ "slug" }` optional); returns its owner key once |
 | POST | `C/owner-key` | admin | Replace an issued owner key; returns the new one once |
 | GET | `C/home` | agent, owner | The owner's home: waiting items, this week's posts, ads against the cap, reviews |

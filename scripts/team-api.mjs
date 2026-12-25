@@ -21,6 +21,7 @@
 //   node scripts/team-api.mjs submission <id>                        # the answers and the profile they make
 //   node scripts/team-api.mjs import <id> [--force]                  # write clients/<slug>/profile.json from it
 //   node scripts/team-api.mjs sync [--force]                         # copy clients activated in the console into clients/
+//   node scripts/team-api.mjs backup [file]                          # everything the server stores, to backups/ (gitignored)
 //
 // Activating a client and issuing its owner key happen only in the agency console (/admin), by a person:
 // owner keys never pass through this script.
@@ -29,12 +30,12 @@
 // environment or the repo's .env; `check` reads clients/<slug>/profile.json instead. Prints JSON.
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import { ROOT, loadClients, rulesConfig } from './clients.mjs';
 
 const USAGE = 'usage: team-api.mjs [--client <slug>] check <text> | clients | signals | board-data | actions [status] | action <id> | propose <json|->'
   + ' | calendar [from [to]] | post <json|-> | published <id> [url]'
-  + ' | invite [label] [--days N] | onboarding | submission <id> | import <id> [--force] | sync [--force]';
+  + ' | invite [label] [--days N] | onboarding | submission <id> | import <id> [--force] | sync [--force] | backup [file]';
 
 loadDotEnv();
 const args = process.argv.slice(2);
@@ -70,6 +71,17 @@ if (cmd === 'invite') {
   const r = await call('POST', '/v1/onboarding/invites', { ...(arg ? { label: arg } : {}), ...(days ? { days: +days } : {}) });
   console.log(JSON.stringify(r, null, 2));
   console.error(`\nSend this link to the business (it works until ${r.expires_at.slice(0, 10)}; anyone with it can fill the form):\n${r.url}`);
+  process.exit(0);
+}
+// A full copy of the server's data. It holds clients' data and key hashes, so it is written readable by you only.
+if (cmd === 'backup') {
+  const b = await call('GET', '/v1/backup');
+  const file = arg || join(ROOT, 'backups', `backup-${b.at.replace(/[:.]/g, '-')}.json`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(b) + '\n', { mode: 0o600 });
+  const counts = Object.entries(b.collections).map(([k, v]) => `${k} ${v.length}`).join(', ');
+  console.log(`Wrote ${file} (${counts || 'empty'}).`);
+  console.log('Keep it somewhere private: it holds every client\'s data. Restore with scripts/restore-backup.mjs.');
   process.exit(0);
 }
 if (cmd === 'onboarding') { console.log(JSON.stringify((await call('GET', '/v1/onboarding')).onboarding, null, 2)); process.exit(0); }
